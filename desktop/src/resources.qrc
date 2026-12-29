@@ -1,0 +1,20 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="GlassSurface.qml">GlassSurface.qml</file>
+        <file alias="ClaudeMascot.qml">ClaudeMascot.qml</file>
+        <file alias="SmoothWheel.qml">SmoothWheel.qml</file>
+        <file alias="MediaCard.qml">MediaCard.qml</file>
+        <file alias="HomeView.qml">HomeView.qml</file>
+        <file alias="SearchView.qml">SearchView.qml</file>
+        <file alias="DiscoverView.qml">DiscoverView.qml</file>
+        <file alias="DetailsView.qml">DetailsView.qml</file>
+        <file alias="LibraryView.qml">LibraryView.qml</file>
+        <file alias="SettingsView.qml">SettingsView.qml</file>
+        <file alias="StreamPickerDialog.qml">StreamPickerDialog.qml</file>
+        <file alias="plugin_runner.mjs">plugin_runner.mjs</file>
+        <file alias="euthopiar.svg">../share/euthopiar.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+    </qresource>
+</RCC>

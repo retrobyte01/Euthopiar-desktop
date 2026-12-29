@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22211F"/>
+      <stop offset="100%" stop-color="#141312"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#D97757" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#141312" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="terra" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E89373"/>
+      <stop offset="55%" stop-color="#D97757"/>
+      <stop offset="100%" stop-color="#C05F40"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Warm Claude charcoal squircle -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="108" fill="url(#halo)"/>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="none" stroke="#ECE6DC" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- Iconic Claude-style 12-ray organic starburst in terracotta -->
+  <g fill="url(#terra)" transform="translate(128 128)">
+    <rect x="-11" y="-82" width="22" height="62" rx="11" transform="rotate(0)"/>
+    <rect x="-9"  y="-74" width="18" height="54" rx="9"  transform="rotate(30)"/>
+    <rect x="-11" y="-82" width="22" height="62" rx="11" transform="rotate(60)"/>
+    <rect x="-9"  y="-76" width="18" height="56" rx="9"  transform="rotate(90)"/>
+    <rect x="-11" y="-80" width="22" height="60" rx="11" transform="rotate(120)"/>
+    <rect x="-9"  y="-74" width="18" height="54" rx="9"  transform="rotate(150)"/>
+    <rect x="-11" y="-82" width="22" height="62" rx="11" transform="rotate(180)"/>
+    <rect x="-9"  y="-74" width="18" height="54" rx="9"  transform="rotate(210)"/>
+    <rect x="-11" y="-80" width="22" height="60" rx="11" transform="rotate(240)"/>
+    <rect x="-9"  y="-76" width="18" height="56" rx="9"  transform="rotate(270)"/>
+    <rect x="-11" y="-82" width="22" height="62" rx="11" transform="rotate(300)"/>
+    <rect x="-9"  y="-74" width="18" height="54" rx="9"  transform="rotate(330)"/>
+    <circle cx="0" cy="0" r="36"/>
+  </g>
+
+  <!-- Crisp dark center aperture with warm cream play triangle -->
+  <circle cx="128" cy="128" r="28" fill="#181716"/>
+  <path d="M120 113 L144 128 L120 143 Z" fill="#F2ECE2"/>
+</svg>

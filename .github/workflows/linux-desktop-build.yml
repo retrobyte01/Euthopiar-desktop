@@ -1,0 +1,106 @@
+name: Linux Desktop Build & Debug (Arch Linux)
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/linux-desktop-*.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/linux-desktop-*.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build (${{ matrix.build_type }}) on Arch Linux
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [ Debug, Release ]
+
+    steps:
+      - name: Install Arch Linux build & runtime dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs pacman-contrib
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run qmllint on QML views
+        if: matrix.build_type == 'Debug'
+        run: |
+          /usr/lib/qt6/bin/qmllint --unqualified disable desktop/src/*.qml || true
+
+      - name: Configure CMake (${{ matrix.build_type }})
+        run: |
+          cmake -S desktop -B build-${{ matrix.build_type }} \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DCMAKE_INSTALL_PREFIX=/usr
+
+      - name: Compile (${{ matrix.build_type }})
+        run: |
+          cmake --build build-${{ matrix.build_type }} -j"$(nproc)"
+
+      - name: Run automated tests offscreen (${{ matrix.build_type }})
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_FORCE_STDERR_LOGGING: "1"
+        run: |
+          ctest --test-dir build-${{ matrix.build_type }} --output-on-failure -V
+
+      - name: Stage install tree & package tarball (${{ matrix.build_type }})
+        run: |
+          STAGE="stage-${{ matrix.build_type }}"
+          DESTDIR="$PWD/$STAGE" cmake --install build-${{ matrix.build_type }}
+          cp desktop/install.sh "$STAGE/"
+          chmod +x "$STAGE/install.sh"
+          TYPE_LOWER="$(echo '${{ matrix.build_type }}' | tr '[:upper:]' '[:lower:]')"
+          tar -C "$STAGE" -czf "euthopiar-linux-${TYPE_LOWER}-x86_64.tar.gz" .
+          ls -lh "euthopiar-linux-${TYPE_LOWER}-x86_64.tar.gz"
+
+      - name: Upload ${{ matrix.build_type }} artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: euthopiar-linux-${{ matrix.build_type }}-x86_64
+          path: euthopiar-linux-*-x86_64.tar.gz
+          retention-days: 14
+
+  build-arch-package:
+    name: Build Arch Linux Package (.pkg.tar.zst)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+
+    steps:
+      - name: Install Arch packaging dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs sudo
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build .pkg.tar.zst with makepkg
+        run: |
+          useradd -m builder
+          cp -r desktop /home/builder/pkgbuild
+          chown -R builder:builder /home/builder/pkgbuild
+          su - builder -c 'cd ~/pkgbuild && makepkg -f --noconfirm --skipinteg'
+          cp /home/builder/pkgbuild/euthopiar-desktop-*.pkg.tar.zst .
+          ls -lh euthopiar-desktop-*.pkg.tar.zst
+
+      - name: Upload Arch package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: euthopiar-desktop-arch-pkg
+          path: euthopiar-desktop-*.pkg.tar.zst
+          retention-days: 14

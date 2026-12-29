@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Euthopiar
+Comment=Discover, track, and stream movies, TV series, and anime
+Exec=euthopiar %f
+Icon=euthopiar
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=movie;movies;tv;series;anime;stream;track;tmdb;mpv;
+StartupWMClass=euthopiar

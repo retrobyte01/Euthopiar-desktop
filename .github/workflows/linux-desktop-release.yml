@@ -1,0 +1,130 @@
+name: Linux Desktop Release (Arch Linux)
+
+on:
+  push:
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (e.g. desktop-v0.1.0)'
+        required: true
+        default: 'desktop-v0.1.0'
+      prerelease:
+        description: 'Mark release as pre-release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Test & Release Linux Desktop
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+
+    steps:
+      - name: Install Arch Linux build & runtime dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs sudo
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          VER="${TAG#desktop-v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Build & test Release
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_FORCE_STDERR_LOGGING: "1"
+        run: |
+          cmake -S desktop -B build-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build-release -j"$(nproc)"
+          ctest --test-dir build-release --output-on-failure -V
+          DESTDIR="$PWD/stage-release" cmake --install build-release
+          cp desktop/install.sh stage-release/
+          chmod +x stage-release/install.sh
+          tar -C stage-release -czf "euthopiar-linux-release-x86_64.tar.gz" .
+
+      - name: Build & test Debug
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_FORCE_STDERR_LOGGING: "1"
+        run: |
+          cmake -S desktop -B build-debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build-debug -j"$(nproc)"
+          ctest --test-dir build-debug --output-on-failure -V
+          DESTDIR="$PWD/stage-debug" cmake --install build-debug
+          cp desktop/install.sh stage-debug/
+          chmod +x stage-debug/install.sh
+          tar -C stage-debug -czf "euthopiar-linux-debug-x86_64.tar.gz" .
+
+      - name: Build Arch Linux package (.pkg.tar.zst)
+        run: |
+          useradd -m builder
+          cp -r desktop /home/builder/pkgbuild
+          sed -i "s/^pkgver=.*/pkgver=${{ steps.meta.outputs.version }}/" /home/builder/pkgbuild/PKGBUILD
+          chown -R builder:builder /home/builder/pkgbuild
+          su - builder -c 'cd ~/pkgbuild && makepkg -f --noconfirm --skipinteg'
+          cp /home/builder/pkgbuild/euthopiar-desktop-*.pkg.tar.zst .
+
+      - name: Copy installer & generate checksums
+        run: |
+          cp desktop/install.sh .
+          sha256sum \
+            euthopiar-linux-release-x86_64.tar.gz \
+            euthopiar-linux-debug-x86_64.tar.gz \
+            euthopiar-desktop-*.pkg.tar.zst \
+            install.sh > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Euthopiar Desktop ${{ steps.meta.outputs.tag }} (Arch Linux)
+          prerelease: ${{ inputs.prerelease || false }}
+          generate_release_notes: true
+          body: |
+            ## Euthopiar Desktop for Arch Linux (`${{ steps.meta.outputs.tag }}`)
+
+            Native C++ / Qt 6 / QML port of Euthopiar with:
+            - Live Euthopiar curated catalogs + TMDB metadata proxy (`db.wecollege.net/3`)
+            - Official Euthopiar QuickJS streaming plugins (via Node.js)
+            - Native `mpv` playback with HTTP header forwarding, subtitles, and IPC progress tracking
+            - Terracotta Hearth & System Live themes with Liquid Glass
+            - Local Watchlist, Favorites, Completed, Continue Watching, History & Playlists
+
+            ### Install on Arch Linux (Recommended — `.pkg.tar.zst`)
+            ```bash
+            curl -LO https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/euthopiar-desktop-${{ steps.meta.outputs.version }}-1-x86_64.pkg.tar.zst
+            sudo pacman -U euthopiar-desktop-${{ steps.meta.outputs.version }}-1-x86_64.pkg.tar.zst
+            ```
+
+            ### Install from Tarball (User-local `~/.local`)
+            ```bash
+            mkdir -p euthopiar-pkg && tar -xzf euthopiar-linux-release-x86_64.tar.gz -C euthopiar-pkg
+            ./euthopiar-pkg/install.sh
+            ```
+
+            ### Runtime Dependencies
+            `qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs`
+          files: |
+            euthopiar-linux-release-x86_64.tar.gz
+            euthopiar-linux-debug-x86_64.tar.gz
+            euthopiar-desktop-*.pkg.tar.zst
+            install.sh
+            SHA256SUMS.txt

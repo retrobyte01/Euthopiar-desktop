@@ -1,0 +1,30 @@
+# Maintainer: retrobyte01
+pkgname=euthopiar-desktop
+pkgver=0.3.1
+pkgrel=1
+pkgdesc="Native Qt 6 / QML Linux port of Euthopiar for Arch Linux"
+arch=('x86_64' 'aarch64')
+url="https://github.com/retrobyte01/Euthopiar-linux"
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'mpv' 'nodejs')
+optdepends=('yt-dlp: play YouTube trailers directly in mpv')
+makedepends=('cmake' 'gcc' 'make')
+checkdepends=('qt6-base' 'qt6-declarative')
+provides=('euthopiar')
+conflicts=('euthopiar')
+
+build() {
+  # makepkg runs inside desktop/ in CI or user checkouts; build from startdir.
+  cmake -S "$startdir" -B "$srcdir/build" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build "$srcdir/build" -j"$(nproc)"
+}
+
+check() {
+  QT_QPA_PLATFORM=offscreen ctest --test-dir "$srcdir/build" --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}
