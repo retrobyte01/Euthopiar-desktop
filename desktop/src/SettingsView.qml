@@ -93,7 +93,16 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: backend.syncBusy ? backend.cancelSignIn() : backend.signInWithGoogle()
+                                onClicked: {
+                                    if (backend.syncBusy) {
+                                        backend.cancelSignIn();
+                                        return;
+                                    }
+                                    backend.setSetting("supabaseUrl", supabaseUrlInput.text.trim());
+                                    backend.setSetting("supabaseAnonKey", supabaseKeyInput.text.trim());
+                                    backend.setSetting("googleClientId", googleClientIdInput.text.trim());
+                                    backend.signInWithGoogle();
+                                }
                             }
                         }
 
@@ -136,11 +145,12 @@ Item {
                             Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
                             color: colors.isLight ? "#10000000" : "#18FFFFFF"; border.color: colors.border || "#22FFFFFF"
                             TextInput {
+                                id: supabaseUrlInput
                                 anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                                 verticalAlignment: TextInput.AlignVCenter; color: colors.textPrimary || "#FFFFFF"
-                                font.pixelSize: 12; clip: true
+                                font.pixelSize: 12; clip: true; selectByMouse: true
                                 text: backend.supabaseUrl
-                                onEditingFinished: backend.setSetting("supabaseUrl", text)
+                                onEditingFinished: backend.setSetting("supabaseUrl", text.trim())
                             }
                         }
                     }
@@ -153,11 +163,12 @@ Item {
                             Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
                             color: colors.isLight ? "#10000000" : "#18FFFFFF"; border.color: colors.border || "#22FFFFFF"
                             TextInput {
+                                id: supabaseKeyInput
                                 anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                                 verticalAlignment: TextInput.AlignVCenter; color: colors.textPrimary || "#FFFFFF"
-                                font.pixelSize: 12; clip: true; echoMode: TextInput.Password
+                                font.pixelSize: 12; clip: true; selectByMouse: true; echoMode: TextInput.Password
                                 text: backend.supabaseAnonKey
-                                onEditingFinished: backend.setSetting("supabaseAnonKey", text)
+                                onEditingFinished: backend.setSetting("supabaseAnonKey", text.trim())
                             }
                         }
                     }
@@ -170,11 +181,12 @@ Item {
                             Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
                             color: colors.isLight ? "#10000000" : "#18FFFFFF"; border.color: colors.border || "#22FFFFFF"
                             TextInput {
+                                id: googleClientIdInput
                                 anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                                 verticalAlignment: TextInput.AlignVCenter; color: colors.textPrimary || "#FFFFFF"
-                                font.pixelSize: 12; clip: true
+                                font.pixelSize: 12; clip: true; selectByMouse: true
                                 text: backend.googleClientId
-                                onEditingFinished: backend.setSetting("googleClientId", text)
+                                onEditingFinished: backend.setSetting("googleClientId", text.trim())
                             }
                         }
                     }

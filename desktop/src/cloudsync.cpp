@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QProcess>
 #include <QRandomGenerator>
 #include <QSaveFile>
 #include <QTcpSocket>
@@ -22,6 +23,22 @@ namespace {
 constexpr const char *kGoogleAuthEndpoint = "https://accounts.google.com/o/oauth2/v2/auth";
 constexpr const char *kGoogleTokenEndpoint = "https://oauth2.googleapis.com/token";
 constexpr const char *kGoogleUserInfoEndpoint = "https://openidconnect.googleapis.com/v1/userinfo";
+
+QString normalizeBaseUrl(const QString &raw) {
+    QString s = raw.trimmed();
+    while (s.endsWith('/'))
+        s.chop(1);
+    if (!s.isEmpty() && !s.startsWith("http://") && !s.startsWith("https://"))
+        s = "https://" + s;
+    return s;
+}
+
+bool openUrlInBrowser(const QUrl &url) {
+    if (QDesktopServices::openUrl(url))
+        return true;
+    const QString s = url.toString();
+    return QProcess::startDetached("xdg-open", {s}) || QProcess::startDetached("gio", {"open", s});
+}
 
 QByteArray httpHtmlResponse(const QString &title, const QString &body) {
     const QByteArray html = QString(
@@ -227,8 +244,7 @@ void CloudSync::startGoogleSignIn() {
     QUrlQuery q;
     if (hasSupabaseConfig()) {
         m_pendingMode = "supabase";
-        const QString base = m_store->setting("supabaseUrl").toString().trimmed().chopped(
-            m_store->setting("supabaseUrl").toString().trimmed().endsWith('/') ? 1 : 0);
+        const QString base = normalizeBaseUrl(m_store->setting("supabaseUrl").toString());
         authUrl = QUrl(base + "/auth/v1/authorize");
         q.addQueryItem("provider", "google");
         q.addQueryItem("redirect_to", m_redirectUri);
@@ -251,7 +267,7 @@ void CloudSync::startGoogleSignIn() {
 
     setBusy(true);
     emit syncMessage(tr("Opening browser for Google Sign-In…"));
-    if (!QDesktopServices::openUrl(authUrl)) {
+    if (!openUrlInBrowser(authUrl)) {
         setError(tr("Could not open system browser for Google Sign-In."));
         cancelSignIn();
     }
@@ -317,8 +333,8 @@ void CloudSync::handleCallbackConnection(QTcpSocket *socket) {
 }
 
 void CloudSync::exchangeSupabaseCode(const QString &code) {
-    const QString base = m_store->setting("supabaseUrl").toString().trimmed();
-    const QString url = (base.endsWith('/') ? base.chopped(1) : base) + "/auth/v1/token?grant_type=pkce";
+    const QString base = normalizeBaseUrl(m_store->setting("supabaseUrl").toString());
+    const QString url = base + "/auth/v1/token?grant_type=pkce";
     const QString anon = m_store->setting("supabaseAnonKey").toString().trimmed();
 
     QNetworkRequest req{QUrl(url)};
@@ -421,8 +437,8 @@ void CloudSync::refreshSupabaseToken(std::function<void(bool)> done) {
         done(false);
         return;
     }
-    const QString base = m_store->setting("supabaseUrl").toString().trimmed();
-    const QString url = (base.endsWith('/') ? base.chopped(1) : base) + "/auth/v1/token?grant_type=refresh_token";
+    const QString base = normalizeBaseUrl(m_store->setting("supabaseUrl").toString());
+    const QString url = base + "/auth/v1/token?grant_type=refresh_token";
     const QString anon = m_store->setting("supabaseAnonKey").toString().trimmed();
 
     QNetworkRequest req{QUrl(url)};
@@ -451,8 +467,8 @@ void CloudSync::refreshSupabaseToken(std::function<void(bool)> done) {
 void CloudSync::signOut() {
     cancelSignIn();
     if (m_provider == "supabase" && hasSupabaseConfig() && !m_accessToken.isEmpty()) {
-        const QString base = m_store->setting("supabaseUrl").toString().trimmed();
-        const QString url = (base.endsWith('/') ? base.chopped(1) : base) + "/auth/v1/logout";
+        const QString base = normalizeBaseUrl(m_store->setting("supabaseUrl").toString());
+        const QString url = base + "/auth/v1/logout";
         QNetworkRequest req{QUrl(url)};
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         req.setRawHeader("apikey", m_store->setting("supabaseAnonKey").toString().trimmed().toUtf8());
@@ -496,8 +512,7 @@ void CloudSync::syncNow() {
 }
 
 void CloudSync::performSupabaseSync() {
-    const QString rawBase = m_store->setting("supabaseUrl").toString().trimmed();
-    const QString base = rawBase.endsWith('/') ? rawBase.chopped(1) : rawBase;
+    const QString base = normalizeBaseUrl(m_store->setting("supabaseUrl").toString());
     const QString anon = m_store->setting("supabaseAnonKey").toString().trimmed();
 
     auto authReq = [this, &anon](const QUrl &url, const QByteArray &prefer = {}) {
@@ -616,8 +631,7 @@ void CloudSync::performSupabaseSync() {
 }
 
 void CloudSync::pullSupabaseTables(int remainingCounter) {
-    const QString rawBase = m_store->setting("supabaseUrl").toString().trimmed();
-    const QString base = rawBase.endsWith('/') ? rawBase.chopped(1) : rawBase;
+    const QString base = normalizeBaseUrl(m_store->setting("supabaseUrl").toString());
     const QString anon = m_store->setting("supabaseAnonKey").toString().trimmed();
 
     auto authGet = [this, &anon](const QUrl &url) {
