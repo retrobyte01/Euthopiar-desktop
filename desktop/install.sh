@@ -23,4 +23,4 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 
 echo "Installed Euthopiar to $PREFIX/bin/euthopiar"
-echo "Make sure runtime packages are installed: sudo pacman -S --needed qt6-base qt6-declarative qt6-svg qt6-wayland vlc nodejs"
+echo "Make sure runtime packages are installed: sudo pacman -S --needed qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plugin-ffmpeg nodejs"

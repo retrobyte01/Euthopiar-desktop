@@ -23,7 +23,7 @@ Native **C++17 + Qt 6 / QML** Linux desktop port of [Euthopiar](https://github.c
 
 ## Build & Test Locally (Arch Linux)
 ```bash
-sudo pacman -S --needed base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland vlc nodejs
+sudo pacman -S --needed base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plugin-ffmpeg nodejs
 cd desktop
 ./bin/build
 ./bin/test -V

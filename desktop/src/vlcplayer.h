@@ -35,6 +35,7 @@ public:
     static bool looksLikeSubtitleUrl(const QString &url);
     static bool isPresignedStorageUrl(const QString &url);
     static bool requiresDefaultUserAgent(const QString &url);
+    static bool supportsAvcodecHw(const QString &vlcExe);
     static QStringList buildStreamArgs(const QVariantMap &mediaItem,
                                        int season,
                                        int episode,
@@ -42,7 +43,8 @@ public:
                                        double startSec,
                                        bool hwdec,
                                        const QString &extraArgs,
-                                       const QString &socketPath);
+                                       const QString &socketPath,
+                                       bool includeAvcodecHw = false);
 
 signals:
     void playingChanged();
@@ -72,6 +74,7 @@ private:
     QTimer m_connectTimer;
     QTimer m_pollTimer;
     QByteArray m_rcBuffer;
+    QByteArray m_stderrBuffer;
     QString m_socketPath;
     PendingCmd m_pendingCmd = PendingCmd::None;
 
@@ -82,4 +85,5 @@ private:
     double m_durSec = 0.0;
     double m_lastReportedSec = -10.0;
     bool m_isTrailer = false;
+    bool m_hasProgress = false;
 };

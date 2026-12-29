@@ -220,6 +220,8 @@
   "Year": "Year",
   "Your library is empty. Save titles from Home or Search.": "Your library is empty. Save titles from Home or Search.",
   "euthopiar · you've reached the end of today's shelf": "euthopiar · you've reached the end of today's shelf",
+  "VLC exited with an error (%1).": "VLC exited with an error (%1).",
+  "VLC exited with an error (%1): %2": "VLC exited with an error (%1): %2",
   "VLC extra args": "VLC extra args",
   "VLC is not installed. Install it with: sudo pacman -S vlc": "VLC is not installed. Install it with: sudo pacman -S vlc",
   "VLC: Missing": "VLC: Missing",

@@ -452,9 +452,10 @@ private slots:
             }}
         };
         const QStringList args = VlcPlayer::buildStreamArgs(
-            {{"title", "Test Show"}}, 1, 2, stream, 42.0, true, "--fullscreen", "/tmp/vlc.sock");
+            {{"title", "Test Show"}}, 1, 2, stream, 42.0, true, "--fullscreen", "/tmp/vlc.sock", true);
         QVERIFY(args.contains("--play-and-exit"));
-        QVERIFY(args.contains("--extraintf=rc"));
+        QVERIFY(args.contains("--extraintf=oldrc"));
+        QVERIFY(args.contains("--rc-fake-tty"));
         QVERIFY(args.contains("--rc-unix=/tmp/vlc.sock"));
         QVERIFY(args.contains("--meta-title=Test Show — S01E02"));
         QVERIFY(args.contains("--avcodec-hw=any"));
@@ -470,12 +471,13 @@ private slots:
         QVERIFY(args.contains(expectedSlave));
 
         // Presigned storage URL skips Referer; hakunaymatata skips UA and Referer.
+        // Without vlc-plugin-ffmpeg, --avcodec-hw is omitted so VLC never exits with code 1.
         const QStringList presignedArgs = VlcPlayer::buildStreamArgs(
             {{"title", "Movie"}}, 0, 0,
             {{"url", "https://bucket.r2.cloudflarestorage.com/v.mp4?signature=xyz"},
              {"headers", QVariantMap{{"User-Agent", "UA"}, {"Referer", "https://ref.example/"}}}},
-            0.0, false, {}, "");
-        QVERIFY(presignedArgs.contains("--avcodec-hw=none"));
+            0.0, false, {}, "", false);
+        QVERIFY(!presignedArgs.join(' ').contains("--avcodec-hw"));
         QVERIFY(presignedArgs.contains(":http-user-agent=UA"));
         QVERIFY(!presignedArgs.contains(":http-referrer=https://ref.example/"));
 
@@ -483,7 +485,8 @@ private slots:
             {{"title", "Movie"}}, 0, 0,
             {{"url", "https://edge.hakunaymatata.com/v.mp4"},
              {"headers", QVariantMap{{"User-Agent", "UA"}, {"Referer", "https://ref.example/"}}}},
-            0.0, true, {}, "");
+            0.0, false, {}, "", true);
+        QVERIFY(neutralArgs.contains("--avcodec-hw=none"));
         QVERIFY(!neutralArgs.contains(":http-user-agent=UA"));
         QVERIFY(!neutralArgs.contains(":http-referrer=https://ref.example/"));
     }

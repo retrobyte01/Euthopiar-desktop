@@ -71,6 +71,26 @@ bool VlcPlayer::requiresDefaultUserAgent(const QString &url) {
            || host.contains("inmoviebox.com");
 }
 
+bool VlcPlayer::supportsAvcodecHw(const QString &vlcExe) {
+    // Arch Linux ships vlc-plugin-ffmpeg separately; passing --avcodec-hw
+    // when libavcodec_plugin is absent makes VLC exit immediately with code 1.
+    static QString cachedExe;
+    static bool cachedSupport = false;
+    if (!vlcExe.isEmpty() && cachedExe == vlcExe)
+        return cachedSupport;
+    cachedExe = vlcExe;
+    cachedSupport = false;
+    if (vlcExe.isEmpty())
+        return false;
+    QProcess probe;
+    probe.start(vlcExe, {"--longhelp", "--advanced", "--no-color"});
+    if (probe.waitForFinished(3000)) {
+        const QByteArray out = probe.readAllStandardOutput() + probe.readAllStandardError();
+        cachedSupport = out.contains("--avcodec-hw");
+    }
+    return cachedSupport;
+}
+
 QStringList VlcPlayer::buildStreamArgs(const QVariantMap &mediaItem,
                                        int season,
                                        int episode,
@@ -78,11 +98,15 @@ QStringList VlcPlayer::buildStreamArgs(const QVariantMap &mediaItem,
                                        double startSec,
                                        bool hwdec,
                                        const QString &extraArgs,
-                                       const QString &socketPath) {
+                                       const QString &socketPath,
+                                       bool includeAvcodecHw) {
     QStringList args;
     args << "--play-and-exit";
     if (!socketPath.isEmpty()) {
-        args << "--extraintf=rc"
+        // VLC 3.x Lua 'rc'/'cli' ignores --rc-unix; 'oldrc' with --rc-fake-tty
+        // cleanly binds the UNIX domain socket alongside the Qt GUI.
+        args << "--extraintf=oldrc"
+             << "--rc-fake-tty"
              << "--rc-unix=" + socketPath;
     }
 
@@ -94,7 +118,8 @@ QStringList VlcPlayer::buildStreamArgs(const QVariantMap &mediaItem,
                                           .arg(episode, 2, 10, QLatin1Char('0'))
                                     : title;
     args << "--meta-title=" + (windowTitle.isEmpty() ? QString("Euthopiar") : windowTitle);
-    args << (hwdec ? "--avcodec-hw=any" : "--avcodec-hw=none");
+    if (includeAvcodecHw)
+        args << (hwdec ? "--avcodec-hw=any" : "--avcodec-hw=none");
 
     if (startSec > 10.0)
         args << QString("--start-time=%1").arg(qRound64(startSec));
@@ -190,21 +215,54 @@ void VlcPlayer::stop() {
 }
 
 void VlcPlayer::startVlcProcess(const QString &vlcExe, const QStringList &args) {
+    m_stderrBuffer.clear();
     m_process = new QProcess(this);
-    connect(m_process, &QProcess::finished, this, [this](int, QProcess::ExitStatus) {
+    connect(m_process, &QProcess::readyReadStandardError, this, [this] {
+        if (!m_process)
+            return;
+        m_stderrBuffer.append(m_process->readAllStandardError());
+        if (m_stderrBuffer.size() > 4096)
+            m_stderrBuffer = m_stderrBuffer.right(4096);
+    });
+    connect(m_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus exitStatus) {
+        if (m_process) {
+            m_stderrBuffer.append(m_process->readAllStandardError());
+            if (m_stderrBuffer.size() > 4096)
+                m_stderrBuffer = m_stderrBuffer.right(4096);
+        }
         const bool wasTrailer = m_isTrailer;
+        const bool hadProgress = m_hasProgress;
         const QVariantMap media = m_currentMedia;
         const int s = m_season;
         const int e = m_episode;
         const double pos = m_posSec;
         const double dur = m_durSec;
+        const QByteArray errCopy = m_stderrBuffer;
         cleanupSocket();
         if (m_process) {
             m_process->deleteLater();
             m_process = nullptr;
         }
         emit playingChanged();
-        if (!wasTrailer && !media.value("id").toString().isEmpty() && pos > 5.0)
+
+        if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+            const QStringList errLines = QString::fromUtf8(errCopy).split('\n', Qt::SkipEmptyParts);
+            QString detail;
+            for (int i = errLines.size() - 1; i >= 0; --i) {
+                const QString line = errLines.at(i).trimmed();
+                if (!line.isEmpty() && !line.startsWith("Try `vlc --help'", Qt::CaseInsensitive)) {
+                    detail = line;
+                    break;
+                }
+            }
+            if (detail.isEmpty())
+                emit errorOccurred(tr("VLC exited with an error (%1).").arg(exitCode));
+            else
+                emit errorOccurred(tr("VLC exited with an error (%1): %2").arg(exitCode).arg(detail));
+            return;
+        }
+
+        if (!wasTrailer && !media.value("id").toString().isEmpty() && hadProgress && pos > 5.0)
             emit playbackFinished(media, s, e, pos, dur);
     });
     connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
@@ -239,17 +297,19 @@ bool VlcPlayer::playStream(const QVariantMap &mediaItem,
     m_currentMedia = mediaItem;
     m_season = season;
     m_episode = episode;
-    m_posSec = startSec;
+    m_posSec = 0.0;
     m_durSec = 0.0;
     m_lastReportedSec = -10.0;
     m_isTrailer = false;
+    m_hasProgress = false;
 
     const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     m_socketPath = (runtimeDir.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::TempLocation) : runtimeDir)
                    + "/euthopiar-vlc-" + QUuid::createUuid().toString(QUuid::Id128) + ".sock";
 
     const QStringList args = buildStreamArgs(
-        mediaItem, season, episode, stream, startSec, hwdec, extraArgs, m_socketPath);
+        mediaItem, season, episode, stream, startSec, hwdec, extraArgs,
+        m_socketPath, supportsAvcodecHw(vlcExe));
 
     startVlcProcess(vlcExe, args);
     m_connectTimer.start();
@@ -377,7 +437,9 @@ void VlcPlayer::handleRcData() {
         if (m_pendingCmd == PendingCmd::GetTime) {
             if (value >= 0) {
                 m_posSec = static_cast<double>(value);
-                if (!m_isTrailer && qAbs(m_posSec - m_lastReportedSec) >= 15.0) {
+                if (m_posSec > 5.0)
+                    m_hasProgress = true;
+                if (!m_isTrailer && m_hasProgress && qAbs(m_posSec - m_lastReportedSec) >= 15.0) {
                     m_lastReportedSec = m_posSec;
                     emit progressUpdated(m_currentMedia, m_season, m_episode, m_posSec, m_durSec);
                 }

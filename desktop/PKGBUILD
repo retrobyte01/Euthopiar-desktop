@@ -6,8 +6,11 @@ pkgdesc="Native Qt 6 / QML Linux port of Euthopiar for Arch Linux"
 arch=('x86_64' 'aarch64')
 url="https://github.com/retrobyte01/Euthopiar-linux"
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'vlc' 'nodejs')
-optdepends=('yt-dlp: play YouTube trailers directly in VLC')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'vlc' 'vlc-plugin-ffmpeg' 'nodejs')
+optdepends=(
+  'vlc-plugin-freetype: subtitle and OSD rendering in VLC'
+  'yt-dlp: play YouTube trailers directly in VLC'
+)
 makedepends=('cmake' 'gcc' 'make')
 checkdepends=('qt6-base' 'qt6-declarative')
 provides=('euthopiar')
