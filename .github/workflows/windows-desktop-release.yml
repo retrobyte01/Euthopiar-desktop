@@ -1,0 +1,77 @@
+name: Windows Desktop Release (MSVC + Qt 6)
+
+on:
+  push:
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach Windows build to (e.g. desktop-v1.0.0)'
+        required: true
+        default: 'desktop-v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build, Test & Attach Windows Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Qt 6.8.3 (MSVC 2022 64-bit)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtsvg qtshadertools'
+          cache: true
+
+      - name: Determine target tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Configure & compile (Release)
+        run: |
+          cmake -S desktop -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=stage-win
+          cmake --build build-win --config Release
+
+      - name: Run automated tests offscreen
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_FORCE_STDERR_LOGGING: "1"
+        run: |
+          ctest --test-dir build-win --output-on-failure -V
+
+      - name: Package portable Windows archive
+        run: |
+          cmake --install build-win
+          windeployqt --release --qmldir desktop/src --no-translations --compiler-runtime stage-win/euthopiar.exe
+          Copy-Item desktop/share/euthopiar.svg stage-win/euthopiar.svg
+          Copy-Item desktop/share/euthopiar.ico stage-win/euthopiar.ico
+          Compress-Archive -Path stage-win/* -DestinationPath euthopiar-windows-release-x86_64.zip -Force
+          $hash = (Get-FileHash euthopiar-windows-release-x86_64.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  euthopiar-windows-release-x86_64.zip" | Out-File -FilePath SHA256SUMS-windows.txt -Encoding ascii
+          Get-Content SHA256SUMS-windows.txt
+
+      - name: Upload Windows assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          files: |
+            euthopiar-windows-release-x86_64.zip
+            SHA256SUMS-windows.txt

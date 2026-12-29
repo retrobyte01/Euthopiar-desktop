@@ -36,8 +36,12 @@ QString normalizeBaseUrl(const QString &raw) {
 bool openUrlInBrowser(const QUrl &url) {
     if (QDesktopServices::openUrl(url))
         return true;
+#ifdef Q_OS_UNIX
     const QString s = url.toString();
     return QProcess::startDetached("xdg-open", {s}) || QProcess::startDetached("gio", {"open", s});
+#else
+    return false;
+#endif
 }
 
 QByteArray httpHtmlResponse(const QString &title, const QString &body) {

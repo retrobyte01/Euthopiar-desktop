@@ -152,7 +152,7 @@ bool Backend::vlcAvailable() const {
 }
 
 bool Backend::nodeAvailable() const {
-    return !QStandardPaths::findExecutable("node").isEmpty();
+    return !PluginEngine::findNodeExecutable().isEmpty();
 }
 
 int Backend::enabledPluginCount() const {

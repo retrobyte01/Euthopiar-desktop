@@ -1,10 +1,16 @@
 #include "vlcplayer.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QUuid>
+
+#ifdef Q_OS_WIN
+#include <QHostAddress>
+#include <QTcpServer>
+#endif
 
 VlcPlayer::VlcPlayer(QObject *parent)
     : QObject(parent) {
@@ -19,6 +25,60 @@ VlcPlayer::~VlcPlayer() {
     stop();
 }
 
+QString VlcPlayer::findVlcExecutable() {
+    QString exe = QStandardPaths::findExecutable("vlc");
+    if (!exe.isEmpty())
+        return exe;
+#ifdef Q_OS_WIN
+    const QStringList candidates{
+        qEnvironmentVariable("ProgramFiles") + "/VideoLAN/VLC/vlc.exe",
+        qEnvironmentVariable("ProgramFiles(x86)") + "/VideoLAN/VLC/vlc.exe",
+        qEnvironmentVariable("LocalAppData") + "/Programs/VideoLAN/VLC/vlc.exe"
+    };
+    for (const QString &path : candidates) {
+        if (!path.startsWith('/') && QFileInfo::exists(path))
+            return path;
+    }
+#endif
+    return {};
+}
+
+QString VlcPlayer::findYtDlpExecutable() {
+    QString exe = QStandardPaths::findExecutable("yt-dlp");
+    if (!exe.isEmpty())
+        return exe;
+    exe = QStandardPaths::findExecutable("youtube-dl");
+    if (!exe.isEmpty())
+        return exe;
+#ifdef Q_OS_WIN
+    const QStringList candidates{
+        qEnvironmentVariable("LocalAppData") + "/Microsoft/WinGet/Links/yt-dlp.exe",
+        qEnvironmentVariable("ProgramFiles") + "/yt-dlp/yt-dlp.exe"
+    };
+    for (const QString &path : candidates) {
+        if (!path.startsWith('/') && QFileInfo::exists(path))
+            return path;
+    }
+#endif
+    return {};
+}
+
+QString VlcPlayer::vlcInstallHint() {
+#ifdef Q_OS_WIN
+    return QStringLiteral("winget install VideoLAN.VLC");
+#else
+    return QStringLiteral("sudo pacman -S vlc vlc-plugin-ffmpeg");
+#endif
+}
+
+QString VlcPlayer::ytDlpInstallHint() {
+#ifdef Q_OS_WIN
+    return QStringLiteral("winget install yt-dlp.yt-dlp");
+#else
+    return QStringLiteral("sudo pacman -S yt-dlp");
+#endif
+}
+
 bool VlcPlayer::isPlaying() const {
     const bool vlcRunning = m_process && m_process->state() != QProcess::NotRunning;
     const bool resolverRunning = m_resolverProcess && m_resolverProcess->state() != QProcess::NotRunning;
@@ -26,7 +86,7 @@ bool VlcPlayer::isPlaying() const {
 }
 
 bool VlcPlayer::isAvailable() const {
-    return !QStandardPaths::findExecutable("vlc").isEmpty();
+    return !findVlcExecutable().isEmpty();
 }
 
 bool VlcPlayer::looksLikeSubtitleUrl(const QString &url) {
@@ -72,8 +132,6 @@ bool VlcPlayer::requiresDefaultUserAgent(const QString &url) {
 }
 
 bool VlcPlayer::supportsAvcodecHw(const QString &vlcExe) {
-    // Arch Linux ships vlc-plugin-ffmpeg separately; passing --avcodec-hw
-    // when libavcodec_plugin is absent makes VLC exit immediately with code 1.
     static QString cachedExe;
     static bool cachedSupport = false;
     if (!vlcExe.isEmpty() && cachedExe == vlcExe)
@@ -82,12 +140,19 @@ bool VlcPlayer::supportsAvcodecHw(const QString &vlcExe) {
     cachedSupport = false;
     if (vlcExe.isEmpty())
         return false;
+#ifdef Q_OS_WIN
+    const QString dir = QFileInfo(vlcExe).absolutePath();
+    cachedSupport = QFileInfo::exists(dir + "/plugins/codec/libavcodec_plugin.dll");
+#else
+    // Arch Linux ships vlc-plugin-ffmpeg separately; passing --avcodec-hw
+    // when libavcodec_plugin is absent makes VLC exit immediately with code 1.
     QProcess probe;
     probe.start(vlcExe, {"--longhelp", "--advanced", "--no-color"});
     if (probe.waitForFinished(3000)) {
         const QByteArray out = probe.readAllStandardOutput() + probe.readAllStandardError();
         cachedSupport = out.contains("--avcodec-hw");
     }
+#endif
     return cachedSupport;
 }
 
@@ -98,16 +163,24 @@ QStringList VlcPlayer::buildStreamArgs(const QVariantMap &mediaItem,
                                        double startSec,
                                        bool hwdec,
                                        const QString &extraArgs,
-                                       const QString &socketPath,
-                                       bool includeAvcodecHw) {
+                                       const QString &rcTarget,
+                                       bool includeAvcodecHw,
+                                       bool useTcpRc) {
     QStringList args;
     args << "--play-and-exit";
-    if (!socketPath.isEmpty()) {
-        // VLC 3.x Lua 'rc'/'cli' ignores --rc-unix; 'oldrc' with --rc-fake-tty
-        // cleanly binds the UNIX domain socket alongside the Qt GUI.
-        args << "--extraintf=oldrc"
-             << "--rc-fake-tty"
-             << "--rc-unix=" + socketPath;
+    if (!rcTarget.isEmpty()) {
+        if (useTcpRc) {
+            // Windows VLC builds do not support UNIX domain sockets; use localhost TCP.
+            args << "--extraintf=oldrc"
+                 << "--rc-quiet"
+                 << "--rc-host=" + rcTarget;
+        } else {
+            // VLC 3.x Lua 'rc'/'cli' ignores --rc-unix; 'oldrc' with --rc-fake-tty
+            // cleanly binds the UNIX domain socket alongside the Qt GUI.
+            args << "--extraintf=oldrc"
+                 << "--rc-fake-tty"
+                 << "--rc-unix=" + rcTarget;
+        }
     }
 
     const QString title = mediaItem.value("title").toString();
@@ -174,10 +247,14 @@ void VlcPlayer::cleanupSocket() {
         m_socket->deleteLater();
         m_socket = nullptr;
     }
+#ifdef Q_OS_WIN
+    m_rcPort = 0;
+#else
     if (!m_socketPath.isEmpty()) {
         QFile::remove(m_socketPath);
         m_socketPath.clear();
     }
+#endif
     m_rcBuffer.clear();
 }
 
@@ -281,9 +358,9 @@ bool VlcPlayer::playStream(const QVariantMap &mediaItem,
                            double startSec,
                            bool hwdec,
                            const QString &extraArgs) {
-    const QString vlcExe = QStandardPaths::findExecutable("vlc");
+    const QString vlcExe = findVlcExecutable();
     if (vlcExe.isEmpty()) {
-        emit errorOccurred(tr("VLC is not installed. Install it with: sudo pacman -S vlc"));
+        emit errorOccurred(tr("VLC is not installed. Install it with: %1").arg(vlcInstallHint()));
         return false;
     }
     const QString url = stream.value("url").toString().trimmed();
@@ -303,34 +380,46 @@ bool VlcPlayer::playStream(const QVariantMap &mediaItem,
     m_isTrailer = false;
     m_hasProgress = false;
 
+    QString rcTarget;
+    bool useTcpRc = false;
+#ifdef Q_OS_WIN
+    QTcpServer probeServer;
+    if (probeServer.listen(QHostAddress::LocalHost, 0)) {
+        m_rcPort = probeServer.serverPort();
+        probeServer.close();
+        rcTarget = QStringLiteral("127.0.0.1:%1").arg(m_rcPort);
+        useTcpRc = true;
+    }
+#else
     const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     m_socketPath = (runtimeDir.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::TempLocation) : runtimeDir)
                    + "/euthopiar-vlc-" + QUuid::createUuid().toString(QUuid::Id128) + ".sock";
+    rcTarget = m_socketPath;
+#endif
 
     const QStringList args = buildStreamArgs(
         mediaItem, season, episode, stream, startSec, hwdec, extraArgs,
-        m_socketPath, supportsAvcodecHw(vlcExe));
+        rcTarget, supportsAvcodecHw(vlcExe), useTcpRc);
 
     startVlcProcess(vlcExe, args);
-    m_connectTimer.start();
+    if (!rcTarget.isEmpty())
+        m_connectTimer.start();
     return true;
 }
 
 bool VlcPlayer::playTrailer(const QString &youtubeKey, const QString &title) {
-    const QString vlcExe = QStandardPaths::findExecutable("vlc");
+    const QString vlcExe = findVlcExecutable();
     if (vlcExe.isEmpty()) {
-        emit errorOccurred(tr("VLC is not installed. Install it with: sudo pacman -S vlc"));
+        emit errorOccurred(tr("VLC is not installed. Install it with: %1").arg(vlcInstallHint()));
         return false;
     }
     if (youtubeKey.trimmed().isEmpty()) {
         emit errorOccurred(tr("No trailer available for this title."));
         return false;
     }
-    QString resolverExe = QStandardPaths::findExecutable("yt-dlp");
-    if (resolverExe.isEmpty())
-        resolverExe = QStandardPaths::findExecutable("youtube-dl");
+    const QString resolverExe = findYtDlpExecutable();
     if (resolverExe.isEmpty()) {
-        emit errorOccurred(tr("Install yt-dlp to play YouTube trailers in VLC: sudo pacman -S yt-dlp"));
+        emit errorOccurred(tr("Install yt-dlp to play YouTube trailers in VLC: %1").arg(ytDlpInstallHint()));
         return false;
     }
 
@@ -383,6 +472,28 @@ bool VlcPlayer::playTrailer(const QString &youtubeKey, const QString &title) {
 }
 
 void VlcPlayer::connectRc() {
+#ifdef Q_OS_WIN
+    if (!m_process || m_rcPort == 0) {
+        m_connectTimer.stop();
+        return;
+    }
+    if (!m_socket) {
+        m_socket = new QTcpSocket(this);
+        connect(m_socket, &QTcpSocket::connected, this, [this] {
+            m_connectTimer.stop();
+            m_pendingCmd = PendingCmd::None;
+            m_pollTimer.start();
+            pollProgress();
+        });
+        connect(m_socket, &QTcpSocket::readyRead, this, &VlcPlayer::handleRcData);
+        connect(m_socket, &QTcpSocket::disconnected, this, [this] {
+            m_pollTimer.stop();
+            m_pendingCmd = PendingCmd::None;
+        });
+    }
+    if (m_socket->state() == QAbstractSocket::UnconnectedState)
+        m_socket->connectToHost(QHostAddress::LocalHost, m_rcPort);
+#else
     if (!m_process || m_socketPath.isEmpty()) {
         m_connectTimer.stop();
         return;
@@ -403,11 +514,17 @@ void VlcPlayer::connectRc() {
     }
     if (m_socket->state() == QLocalSocket::UnconnectedState)
         m_socket->connectToServer(m_socketPath);
+#endif
 }
 
 void VlcPlayer::pollProgress() {
+#ifdef Q_OS_WIN
+    if (!m_socket || m_socket->state() != QAbstractSocket::ConnectedState)
+        return;
+#else
     if (!m_socket || m_socket->state() != QLocalSocket::ConnectedState)
         return;
+#endif
     m_pendingCmd = PendingCmd::GetTime;
     m_socket->write("get_time\n");
     m_socket->flush();

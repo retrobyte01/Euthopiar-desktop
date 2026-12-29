@@ -42,6 +42,24 @@ PluginEngine::~PluginEngine() {
     cancelResolution();
 }
 
+QString PluginEngine::findNodeExecutable() {
+    QString exe = QStandardPaths::findExecutable("node");
+    if (!exe.isEmpty())
+        return exe;
+#ifdef Q_OS_WIN
+    const QStringList candidates{
+        qEnvironmentVariable("ProgramFiles") + "/nodejs/node.exe",
+        qEnvironmentVariable("ProgramFiles(x86)") + "/nodejs/node.exe",
+        qEnvironmentVariable("LocalAppData") + "/Programs/nodejs/node.exe"
+    };
+    for (const QString &path : candidates) {
+        if (!path.startsWith('/') && QFileInfo::exists(path))
+            return path;
+    }
+#endif
+    return {};
+}
+
 QString PluginEngine::repoHash(const QString &repoUrl) {
     if (repoUrl.trimmed().isEmpty() || repoUrl.compare("local", Qt::CaseInsensitive) == 0)
         return "local";
@@ -339,7 +357,7 @@ void PluginEngine::resolveStreams(const QVariantMap &mediaArgs) {
     m_runnerPath = ensureRunnerScript();
     m_totalStreams = 0;
 
-    const QString nodeExe = QStandardPaths::findExecutable("node");
+    const QString nodeExe = findNodeExecutable();
     if (nodeExe.isEmpty()) {
         emit resolutionFinished(0);
         return;

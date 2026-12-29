@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QLocalSocket>
 #include <QObject>
 #include <QProcess>
 #include <QString>
@@ -9,8 +8,15 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#ifdef Q_OS_WIN
+#include <QTcpSocket>
+#else
+#include <QLocalSocket>
+#endif
+
 // Launches VLC media player with Euthopiar stream headers, subtitles, and resume
-// position, and polls playback progress over VLC's UNIX domain RC socket.
+// position, and polls playback progress over VLC's RC interface (UNIX domain socket
+// on Linux/macOS, localhost TCP on Windows).
 class VlcPlayer : public QObject {
     Q_OBJECT
 
@@ -32,6 +38,10 @@ public:
     bool playTrailer(const QString &youtubeKey, const QString &title);
     void stop();
 
+    static QString findVlcExecutable();
+    static QString findYtDlpExecutable();
+    static QString vlcInstallHint();
+    static QString ytDlpInstallHint();
     static bool looksLikeSubtitleUrl(const QString &url);
     static bool isPresignedStorageUrl(const QString &url);
     static bool requiresDefaultUserAgent(const QString &url);
@@ -43,8 +53,9 @@ public:
                                        double startSec,
                                        bool hwdec,
                                        const QString &extraArgs,
-                                       const QString &socketPath,
-                                       bool includeAvcodecHw = false);
+                                       const QString &rcTarget,
+                                       bool includeAvcodecHw = false,
+                                       bool useTcpRc = false);
 
 signals:
     void playingChanged();
@@ -70,12 +81,17 @@ private:
 
     QProcess *m_process = nullptr;
     QProcess *m_resolverProcess = nullptr;
+#ifdef Q_OS_WIN
+    QTcpSocket *m_socket = nullptr;
+    quint16 m_rcPort = 0;
+#else
     QLocalSocket *m_socket = nullptr;
+    QString m_socketPath;
+#endif
     QTimer m_connectTimer;
     QTimer m_pollTimer;
     QByteArray m_rcBuffer;
     QByteArray m_stderrBuffer;
-    QString m_socketPath;
     PendingCmd m_pendingCmd = PendingCmd::None;
 
     QVariantMap m_currentMedia;

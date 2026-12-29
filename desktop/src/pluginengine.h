@@ -22,6 +22,7 @@ public:
     bool isResolving() const { return !m_activeProcs.isEmpty(); }
     int pendingPlugins() const { return m_activeProcs.size(); }
 
+    static QString findNodeExecutable();
     void syncRepository(const QString &manifestUrl);
     void removeRepository(const QString &manifestUrl);
     void togglePlugin(const QString &pluginId, bool enabled);

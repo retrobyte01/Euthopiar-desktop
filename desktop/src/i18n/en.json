@@ -92,7 +92,7 @@
   "Import .js": "Import .js",
   "Import local .js plugin file path…": "Import local .js plugin file path…",
   "India": "India",
-  "Install yt-dlp to play YouTube trailers in VLC: sudo pacman -S yt-dlp": "Install yt-dlp to play YouTube trailers in VLC: sudo pacman -S yt-dlp",
+  "Install yt-dlp to play YouTube trailers in VLC: %1": "Install yt-dlp to play YouTube trailers in VLC: %1",
   "Installed local plugin.": "Installed local plugin.",
   "Japan": "Japan",
   "Keyboard Shortcuts": "Keyboard Shortcuts",
@@ -223,7 +223,7 @@
   "VLC exited with an error (%1).": "VLC exited with an error (%1).",
   "VLC exited with an error (%1): %2": "VLC exited with an error (%1): %2",
   "VLC extra args": "VLC extra args",
-  "VLC is not installed. Install it with: sudo pacman -S vlc": "VLC is not installed. Install it with: sudo pacman -S vlc",
+  "VLC is not installed. Install it with: %1": "VLC is not installed. Install it with: %1",
   "VLC: Missing": "VLC: Missing",
   "VLC: Ready": "VLC: Ready",
   "● Playing": "● Playing"

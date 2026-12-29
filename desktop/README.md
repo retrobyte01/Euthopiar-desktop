@@ -55,9 +55,20 @@ cd desktop
 cmake --install build --prefix ~/.local
 ```
 
+## Windows (Portable x64)
+Windows builds are compiled and tested via **`.github/workflows/windows-desktop-build.yml`** (MSVC 2022 + Qt 6.8 + `windeployqt`) and attached to releases by **`.github/workflows/windows-desktop-release.yml`**.
+1. Download `euthopiar-windows-release-x86_64.zip`, extract it, and run `euthopiar.exe`.
+2. Install runtime tools (auto-detected on `PATH` and standard `Program Files` locations):
+   ```powershell
+   winget install VideoLAN.VLC OpenJS.NodeJS.LTS yt-dlp.yt-dlp
+   ```
+   - Progress tracking uses VLC's localhost TCP `oldrc` interface (`--extraintf=oldrc --rc-quiet --rc-host=127.0.0.1:<port>`).
+   - Data is stored in `%LOCALAPPDATA%\euthopiar\`.
+
 ## GitHub Actions CI & Releases
 - **`.github/workflows/linux-desktop-build.yml`**: Builds **Debug** and **Release** inside `archlinux:latest`, runs `ctest` offscreen, builds the Arch `.pkg.tar.zst` package via `makepkg`, and uploads artifacts.
-- **`.github/workflows/linux-desktop-release.yml`**: Triggered by pushing a `desktop-v*` tag (or manual `workflow_dispatch`) to publish a GitHub Release with `euthopiar-linux-release-x86_64.tar.gz`, `euthopiar-linux-debug-x86_64.tar.gz`, `euthopiar-desktop-*.pkg.tar.zst`, `install.sh`, and `SHA256SUMS.txt`.
+- **`.github/workflows/windows-desktop-build.yml`**: Builds and tests **Release** on `windows-latest` with MSVC 2022 + Qt 6.8.3, bundles Qt DLLs/QML modules via `windeployqt`, and uploads `euthopiar-windows-release-x86_64.zip`.
+- **`.github/workflows/linux-desktop-release.yml`** & **`.github/workflows/windows-desktop-release.yml`**: Triggered by pushing a `desktop-v*` tag (or manual `workflow_dispatch`) to publish Linux and Windows assets on GitHub Releases.
 
 ## First Launch
 Open **Settings (`S`)** → click **Sync Official Plugins** to install Euthopiar's streaming providers, then pick any movie, series, or anime and press **Play**.

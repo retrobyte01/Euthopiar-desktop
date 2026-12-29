@@ -34,6 +34,7 @@ int lines(const QString &path) {
     return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
 }
 
+#ifndef Q_OS_WIN
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
     write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
@@ -41,6 +42,7 @@ QString fakeHyprctl(const QString &directory) {
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
+#endif
 
 QJsonObject readCatalog(const QString &path) {
     QFile file(path);
@@ -241,6 +243,7 @@ private slots:
         QVERIFY(theme.light());
     }
 
+#ifndef Q_OS_WIN
     void themeAsksHyprlandAgainOnlyWhenItReloads() {
         QTemporaryDir dir, hypr;
         const QString command = fakeHyprctl(hypr.path());
@@ -259,6 +262,7 @@ private slots:
         QTRY_COMPARE(theme.radius(), 10);
         QCOMPARE(lines(hypr.filePath("calls")), 3);
     }
+#endif
 
     void translatorFallsBackToEnglish() {
         QTemporaryDir dir;
@@ -489,6 +493,16 @@ private slots:
         QVERIFY(neutralArgs.contains("--avcodec-hw=none"));
         QVERIFY(!neutralArgs.contains(":http-user-agent=UA"));
         QVERIFY(!neutralArgs.contains(":http-referrer=https://ref.example/"));
+
+        // Windows TCP RC args use --rc-quiet and --rc-host=127.0.0.1:<port>.
+        const QStringList winArgs = VlcPlayer::buildStreamArgs(
+            {{"title", "Movie"}}, 0, 0,
+            {{"url", "https://cdn.example.com/movie.mp4"}},
+            0.0, true, {}, "127.0.0.1:42100", true, true);
+        QVERIFY(winArgs.contains("--extraintf=oldrc"));
+        QVERIFY(winArgs.contains("--rc-quiet"));
+        QVERIFY(winArgs.contains("--rc-host=127.0.0.1:42100"));
+        QVERIFY(!winArgs.contains("--rc-fake-tty"));
     }
 };
 
