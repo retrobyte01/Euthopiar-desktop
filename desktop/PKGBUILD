@@ -1,6 +1,6 @@
 # Maintainer: retrobyte01
 pkgname=euthopiar-desktop
-pkgver=0.3.1
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Native Qt 6 / QML Linux port of Euthopiar for Arch Linux"
 arch=('x86_64' 'aarch64')
