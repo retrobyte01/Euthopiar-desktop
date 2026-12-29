@@ -19,6 +19,7 @@
 #include "store.h"
 #include "theme.h"
 #include "translator.h"
+#include "vlcplayer.h"
 #include "wheelbooster.h"
 
 namespace {
@@ -408,6 +409,83 @@ private slots:
 
         window->removeEventFilter(&booster);
         QCoreApplication::removeTranslator(&translator);
+    }
+
+    void vlcUrlHelpersFilterSubtitlesAndHeaders() {
+        QVERIFY(VlcPlayer::looksLikeSubtitleUrl("https://cdn.example.com/subs/en.vtt"));
+        QVERIFY(VlcPlayer::looksLikeSubtitleUrl("https://cdn.example.com/subs/en.srt?token=abc"));
+        QVERIFY(VlcPlayer::looksLikeSubtitleUrl("https://sub.example.com/download/12345"));
+        QVERIFY(!VlcPlayer::looksLikeSubtitleUrl("https://proxy.example.com/stream.m3u8?sub=1"));
+        QVERIFY(!VlcPlayer::looksLikeSubtitleUrl("https://proxy.example.com/proxy?url=https%3A%2F%2Fcdn.example.com%2Fvideo.m3u8"));
+        QVERIFY(!VlcPlayer::looksLikeSubtitleUrl("https://cdn.example.com/video.mp4"));
+        QVERIFY(!VlcPlayer::looksLikeSubtitleUrl("https://cdn.example.com/video.mkv"));
+        QVERIFY(!VlcPlayer::looksLikeSubtitleUrl("https://cdn.example.com/manifest.mpd"));
+        QVERIFY(!VlcPlayer::looksLikeSubtitleUrl("file:///local/sub.srt"));
+
+        QVERIFY(VlcPlayer::isPresignedStorageUrl("https://abc.r2.cloudflarestorage.com/video.mp4"));
+        QVERIFY(VlcPlayer::isPresignedStorageUrl("https://pub-123.r2.dev/video.mp4"));
+        QVERIFY(VlcPlayer::isPresignedStorageUrl("https://cdn.example.com/video.mp4?X-Amz-Signature=deadbeef"));
+        QVERIFY(!VlcPlayer::isPresignedStorageUrl("https://cdn.example.com/video.m3u8"));
+
+        QVERIFY(VlcPlayer::requiresDefaultUserAgent("https://stream.hakunaymatata.com/index.m3u8"));
+        QVERIFY(VlcPlayer::requiresDefaultUserAgent("https://cdn.aoneroom.com/movie.mp4"));
+        QVERIFY(VlcPlayer::requiresDefaultUserAgent("https://media.inmoviebox.com/movie.mp4"));
+        QVERIFY(!VlcPlayer::requiresDefaultUserAgent("https://cdn.example.com/movie.mp4"));
+
+        // Standard CDN stream: forwards UA + Referer, drops arbitrary custom headers,
+        // filters fake subtitle URLs, and caps :input-slave= at 4 entries.
+        const QVariantMap stream{
+            {"url", "https://cdn.example.com/master.m3u8"},
+            {"headers", QVariantMap{
+                {"User-Agent", "TestAgent/1.0"},
+                {"Referer", "https://site.example.com/"},
+                {"Origin", "https://site.example.com"},
+                {"X-Api-Key", "secret"}
+            }},
+            {"subtitles", QVariantList{
+                QVariantMap{{"url", "https://subs.example.com/1.vtt"}},
+                QVariantMap{{"url", "https://proxy.example.com/fake.m3u8"}},
+                QVariantMap{{"url", "https://subs.example.com/2.srt"}},
+                QVariantMap{{"url", "https://subs.example.com/3.vtt"}},
+                QVariantMap{{"url", "https://subs.example.com/4.vtt"}},
+                QVariantMap{{"url", "https://subs.example.com/5.vtt"}}
+            }}
+        };
+        const QStringList args = VlcPlayer::buildStreamArgs(
+            {{"title", "Test Show"}}, 1, 2, stream, 42.0, true, "--fullscreen", "/tmp/vlc.sock");
+        QVERIFY(args.contains("--play-and-exit"));
+        QVERIFY(args.contains("--extraintf=rc"));
+        QVERIFY(args.contains("--rc-unix=/tmp/vlc.sock"));
+        QVERIFY(args.contains("--meta-title=Test Show — S01E02"));
+        QVERIFY(args.contains("--avcodec-hw=any"));
+        QVERIFY(args.contains("--start-time=42"));
+        QVERIFY(args.contains("--fullscreen"));
+        const int urlIdx = args.indexOf("https://cdn.example.com/master.m3u8");
+        QVERIFY(urlIdx > 0);
+        QVERIFY(args.indexOf(":http-user-agent=TestAgent/1.0") > urlIdx);
+        QVERIFY(args.indexOf(":http-referrer=https://site.example.com/") > urlIdx);
+        QVERIFY(!args.join(' ').contains("X-Api-Key"));
+        QVERIFY(!args.join(' ').contains("Origin"));
+        const QString expectedSlave = ":input-slave=https://subs.example.com/1.vtt#https://subs.example.com/2.srt#https://subs.example.com/3.vtt#https://subs.example.com/4.vtt";
+        QVERIFY(args.contains(expectedSlave));
+
+        // Presigned storage URL skips Referer; hakunaymatata skips UA and Referer.
+        const QStringList presignedArgs = VlcPlayer::buildStreamArgs(
+            {{"title", "Movie"}}, 0, 0,
+            {{"url", "https://bucket.r2.cloudflarestorage.com/v.mp4?signature=xyz"},
+             {"headers", QVariantMap{{"User-Agent", "UA"}, {"Referer", "https://ref.example/"}}}},
+            0.0, false, {}, "");
+        QVERIFY(presignedArgs.contains("--avcodec-hw=none"));
+        QVERIFY(presignedArgs.contains(":http-user-agent=UA"));
+        QVERIFY(!presignedArgs.contains(":http-referrer=https://ref.example/"));
+
+        const QStringList neutralArgs = VlcPlayer::buildStreamArgs(
+            {{"title", "Movie"}}, 0, 0,
+            {{"url", "https://edge.hakunaymatata.com/v.mp4"},
+             {"headers", QVariantMap{{"User-Agent", "UA"}, {"Referer", "https://ref.example/"}}}},
+            0.0, true, {}, "");
+        QVERIFY(!neutralArgs.contains(":http-user-agent=UA"));
+        QVERIFY(!neutralArgs.contains(":http-referrer=https://ref.example/"));
     }
 };
 

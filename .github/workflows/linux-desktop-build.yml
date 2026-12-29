@@ -30,7 +30,7 @@ jobs:
       - name: Install Arch Linux build & runtime dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs pacman-contrib
+            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland vlc nodejs pacman-contrib
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -84,7 +84,7 @@ jobs:
       - name: Install Arch packaging dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs sudo
+            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland vlc nodejs sudo
 
       - name: Checkout repository
         uses: actions/checkout@v4

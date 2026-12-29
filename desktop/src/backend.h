@@ -8,13 +8,13 @@
 
 #include "catalogclient.h"
 #include "cloudsync.h"
-#include "mpvplayer.h"
+#include "vlcplayer.h"
 #include "pluginengine.h"
 #include "store.h"
 
 // Facade exposed to QML as `backend`. Owns persistence, catalog/TMDB fetching,
 // the Euthopiar JavaScript plugin engine, Google/Supabase cloud sync, and
-// native mpv playback with IPC.
+// native VLC playback with RC socket IPC.
 class Backend : public QObject {
     Q_OBJECT
 
@@ -24,7 +24,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool detailsLoading READ detailsLoading NOTIFY detailsChanged)
     Q_PROPERTY(bool searchLoading READ searchLoading NOTIFY searchChanged)
     Q_PROPERTY(bool discoverLoading READ discoverLoading NOTIFY discoverChanged)
-    Q_PROPERTY(bool mpvAvailable READ mpvAvailable CONSTANT)
+    Q_PROPERTY(bool vlcAvailable READ vlcAvailable CONSTANT)
     Q_PROPERTY(bool nodeAvailable READ nodeAvailable CONSTANT)
     Q_PROPERTY(bool isPlaying READ isPlaying NOTIFY playingChanged)
 
@@ -84,7 +84,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString regionPreset READ regionPreset NOTIFY settingsChanged)
     Q_PROPERTY(QString preferredQuality READ preferredQuality NOTIFY settingsChanged)
     Q_PROPERTY(bool hwdecEnabled READ hwdecEnabled NOTIFY settingsChanged)
-    Q_PROPERTY(QString mpvExtraArgs READ mpvExtraArgs NOTIFY settingsChanged)
+    Q_PROPERTY(QString vlcExtraArgs READ vlcExtraArgs NOTIFY settingsChanged)
     Q_PROPERTY(QString tmdbApiKey READ tmdbApiKey NOTIFY settingsChanged)
     Q_PROPERTY(QString subdlApiKey READ subdlApiKey NOTIFY settingsChanged)
     Q_PROPERTY(QString traktClientId READ traktClientId NOTIFY settingsChanged)
@@ -103,9 +103,9 @@ public:
     bool detailsLoading() const { return m_detailsLoading; }
     bool searchLoading() const { return m_searchLoading; }
     bool discoverLoading() const { return m_discoverLoading; }
-    bool mpvAvailable() const;
+    bool vlcAvailable() const;
     bool nodeAvailable() const;
-    bool isPlaying() const { return m_mpv.isPlaying(); }
+    bool isPlaying() const { return m_vlc.isPlaying(); }
 
     QVariantList heroItems() const { return m_heroItems; }
     QVariantList homeRows() const { return m_homeRows; }
@@ -154,7 +154,7 @@ public:
     QString regionPreset() const { return m_store.setting("regionPreset", "global").toString(); }
     QString preferredQuality() const { return m_store.setting("preferredQuality", "1080p").toString(); }
     bool hwdecEnabled() const { return m_store.setting("hwdecEnabled", true).toBool(); }
-    QString mpvExtraArgs() const { return m_store.setting("mpvExtraArgs", "").toString(); }
+    QString vlcExtraArgs() const { return m_store.setting("vlcExtraArgs", "").toString(); }
     QString tmdbApiKey() const { return m_store.setting("tmdbApiKey", "").toString(); }
     QString subdlApiKey() const { return m_store.setting("subdlApiKey", "").toString(); }
     QString traktClientId() const { return m_store.setting("traktClientId", "").toString(); }
@@ -192,7 +192,7 @@ public:
     Q_INVOKABLE void removeFromPlaylist(const QString &playlistId, const QString &id, const QString &type);
     Q_INVOKABLE bool isInPlaylist(const QString &playlistId, const QString &id, const QString &type) const;
 
-    // Streams & mpv playback
+    // Streams & VLC playback
     Q_INVOKABLE void findStreams(const QVariantMap &mediaItem, int season = 0, int episode = 0);
     Q_INVOKABLE void cancelStreamSearch();
     Q_INVOKABLE void playStream(const QVariantMap &stream, bool resume = true);
@@ -244,7 +244,7 @@ private:
     CatalogClient m_catalog;
     PluginEngine m_plugins;
     CloudSync m_sync;
-    MpvPlayer m_mpv;
+    VlcPlayer m_vlc;
 
     QString m_statusMessage;
     QTimer m_statusTimer;

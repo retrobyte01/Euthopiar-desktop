@@ -102,7 +102,7 @@ void Store::loadAll() {
         {"regionPreset", "global"},
         {"preferredQuality", "1080p"},
         {"hwdecEnabled", true},
-        {"mpvExtraArgs", ""},
+        {"vlcExtraArgs", ""},
         {"tmdbApiKey", ""},
         {"subdlApiKey", ""},
         {"traktClientId", ""},

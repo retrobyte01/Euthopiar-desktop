@@ -6,5 +6,5 @@ Exec=euthopiar %f
 Icon=euthopiar
 Terminal=false
 Categories=AudioVideo;Video;Player;
-Keywords=movie;movies;tv;series;anime;stream;track;tmdb;mpv;
+Keywords=movie;movies;tv;series;anime;stream;track;tmdb;vlc;
 StartupWMClass=euthopiar

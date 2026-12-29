@@ -29,7 +29,7 @@ jobs:
       - name: Install Arch Linux build & runtime dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs sudo
+            base-devel git cmake qt6-base qt6-declarative qt6-svg qt6-wayland vlc nodejs sudo
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -104,7 +104,7 @@ jobs:
             Native C++ / Qt 6 / QML port of Euthopiar with:
             - Live Euthopiar curated catalogs + TMDB metadata proxy (`db.wecollege.net/3`)
             - Official Euthopiar QuickJS streaming plugins (via Node.js)
-            - Native `mpv` playback with HTTP header forwarding, subtitles, and IPC progress tracking
+            - Native `VLC` playback with `User-Agent`/`Referer` forwarding, subtitles, and RC socket progress tracking
             - Terracotta Hearth & System Live themes with Liquid Glass
             - Local Watchlist, Favorites, Completed, Continue Watching, History & Playlists
 
@@ -121,7 +121,7 @@ jobs:
             ```
 
             ### Runtime Dependencies
-            `qt6-base qt6-declarative qt6-svg qt6-wayland mpv nodejs`
+            `qt6-base qt6-declarative qt6-svg qt6-wayland vlc nodejs`
           files: |
             euthopiar-linux-release-x86_64.tar.gz
             euthopiar-linux-debug-x86_64.tar.gz

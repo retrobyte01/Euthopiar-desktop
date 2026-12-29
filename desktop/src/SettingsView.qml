@@ -387,12 +387,12 @@ Item {
                     RowLayout {
                         spacing: 10
                         Rectangle {
-                            Layout.preferredHeight: 26; Layout.preferredWidth: mpvSt.implicitWidth + 20; radius: 13
-                            color: backend.mpvAvailable ? "#225FA777" : "#28D97757"
+                            Layout.preferredHeight: 26; Layout.preferredWidth: vlcSt.implicitWidth + 20; radius: 13
+                            color: backend.vlcAvailable ? "#225FA777" : "#28D97757"
                             Label {
-                                id: mpvSt; anchors.centerIn: parent; font.pixelSize: 11; font.bold: true
-                                color: backend.mpvAvailable ? "#7AC493" : (colors.accentWarm || "#E89373")
-                                text: backend.mpvAvailable ? qsTr("mpv: Ready") : qsTr("mpv: Missing")
+                                id: vlcSt; anchors.centerIn: parent; font.pixelSize: 11; font.bold: true
+                                color: backend.vlcAvailable ? "#7AC493" : (colors.accentWarm || "#E89373")
+                                text: backend.vlcAvailable ? qsTr("VLC: Ready") : qsTr("VLC: Missing")
                             }
                         }
                         Rectangle {
@@ -592,16 +592,16 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true; spacing: 12
-                        Label { text: qsTr("mpv extra args"); Layout.preferredWidth: 160; font.pixelSize: 13; color: colors.textSecondary || "#B3B3BD" }
+                        Label { text: qsTr("VLC extra args"); Layout.preferredWidth: 160; font.pixelSize: 13; color: colors.textSecondary || "#B3B3BD" }
                         Rectangle {
                             Layout.fillWidth: true; Layout.preferredHeight: 36; radius: 8
                             color: colors.isLight ? "#10000000" : "#18FFFFFF"; border.color: colors.border || "#22FFFFFF"
                             TextInput {
                                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
                                 verticalAlignment: TextInput.AlignVCenter; color: colors.textPrimary || "#FFFFFF"
-                                font.pixelSize: 12; clip: true
-                                text: backend.mpvExtraArgs
-                                onEditingFinished: backend.setSetting("mpvExtraArgs", text)
+                                font.pixelSize: 12; clip: true; selectByMouse: true
+                                text: backend.vlcExtraArgs
+                                onEditingFinished: backend.setSetting("vlcExtraArgs", text)
                             }
                         }
                     }
@@ -669,7 +669,7 @@ Item {
                             color: colors.textPrimary || "#EFEBE2"
                         }
                         Label {
-                            text: qsTr("Terracotta Hearth theme · 2× mouse scroll · Qt 6 + mpv")
+                            text: qsTr("Terracotta Hearth theme · 2× mouse scroll · Qt 6 + VLC")
                             font.pixelSize: 12
                             color: colors.textMuted || "#867F74"
                         }

@@ -126,18 +126,18 @@ Backend::Backend(const QString &dataDir, bool autoLoad, QObject *parent)
             setStatus(tr("No playable streams found from enabled plugins."));
     });
 
-    // mpv signals
-    connect(&m_mpv, &MpvPlayer::playingChanged, this, &Backend::playingChanged);
-    connect(&m_mpv, &MpvPlayer::progressUpdated, this,
+    // VLC signals
+    connect(&m_vlc, &VlcPlayer::playingChanged, this, &Backend::playingChanged);
+    connect(&m_vlc, &VlcPlayer::progressUpdated, this,
             [this](const QVariantMap &item, int s, int e, double pos, double dur) {
                 m_store.recordProgress(item, s, e, pos, dur);
             });
-    connect(&m_mpv, &MpvPlayer::playbackFinished, this,
+    connect(&m_vlc, &VlcPlayer::playbackFinished, this,
             [this](const QVariantMap &item, int s, int e, double pos, double dur) {
                 m_store.recordProgress(item, s, e, pos, dur);
                 setStatus(tr("Saved playback progress."));
             });
-    connect(&m_mpv, &MpvPlayer::errorOccurred, this, [this](const QString &msg) {
+    connect(&m_vlc, &VlcPlayer::errorOccurred, this, [this](const QString &msg) {
         setStatus(msg);
     });
 
@@ -147,8 +147,8 @@ Backend::Backend(const QString &dataDir, bool autoLoad, QObject *parent)
     }
 }
 
-bool Backend::mpvAvailable() const {
-    return m_mpv.isAvailable();
+bool Backend::vlcAvailable() const {
+    return m_vlc.isAvailable();
 }
 
 bool Backend::nodeAvailable() const {
@@ -408,19 +408,19 @@ void Backend::playStream(const QVariantMap &stream, bool resume) {
         if (!prev.value("completed").toBool())
             startSec = prev.value("positionSec").toDouble();
     }
-    if (m_mpv.playStream(m_streamTarget, m_streamSeason, m_streamEpisode,
-                         stream, startSec, hwdecEnabled(), mpvExtraArgs())) {
-        setStatus(tr("Launching mpv…"));
+    if (m_vlc.playStream(m_streamTarget, m_streamSeason, m_streamEpisode,
+                         stream, startSec, hwdecEnabled(), vlcExtraArgs())) {
+        setStatus(tr("Launching VLC…"));
     }
 }
 
 void Backend::playTrailer(const QString &youtubeKey, const QString &title) {
-    if (m_mpv.playTrailer(youtubeKey, title))
-        setStatus(tr("Opening trailer in mpv…"));
+    if (m_vlc.playTrailer(youtubeKey, title))
+        setStatus(tr("Opening trailer in VLC…"));
 }
 
 void Backend::stopPlayback() {
-    m_mpv.stop();
+    m_vlc.stop();
 }
 
 void Backend::syncOfficialPlugins() {
