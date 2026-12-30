@@ -375,6 +375,99 @@
       border-color: var(--accent);
     }
 
+    /* LiquidDrag WebGL showcase stage */
+    .ld-stage {
+      position: relative;
+      width: 100%;
+      height: 520px;
+      border-radius: 16px;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+      outline: none;
+      background: #1c1b1a;
+    }
+    .ld-stage.is-dragging { cursor: grabbing; }
+    .ld-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .ld-fallback {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .ld-caption {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(25, 25, 24, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 250, 242, 0.16);
+      color: #efebe2;
+    }
+    .ld-counter {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent-warm);
+    }
+    .ld-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 250, 242, 0.24);
+      background: rgba(25, 25, 24, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #efebe2;
+      font-size: 1.7rem;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+    .ld-arrow:hover {
+      background: rgba(217, 119, 87, 0.86);
+      border-color: rgba(255, 250, 242, 0.5);
+      color: #191918;
+      transform: translateY(-50%) scale(1.06);
+    }
+    .ld-prev { left: 14px; }
+    .ld-next { right: 14px; }
+    .ld-hint {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: rgba(239, 235, 226, 0.78);
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(25, 25, 24, 0.55);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 250, 242, 0.12);
+      pointer-events: none;
+    }
+    @media (max-width: 760px) {
+      .ld-stage { height: 300px; }
+      .ld-hint { display: none; }
+    }
+
     /* Install panels */
     .install-panel {
       display: none;
@@ -622,10 +715,10 @@
       </div>
 
       <div class="gallery-frame glass">
-        <img id="gallery-main" src="assets/screenshots/home.jpg" alt="Home screen" data-lightbox />
+        <div id="liquid-drag-showcase"></div>
         <div class="gallery-caption">
           <span id="gallery-caption-text">Home — Hero spotlight carousel &amp; Continue Watching</span>
-          <span>Click image to enlarge</span>
+          <span>Drag to bend like glass · ←/→ keys · Click to enlarge</span>
         </div>
       </div>
 
@@ -745,30 +838,63 @@ cmake --install build --prefix ~/.local</pre>
     <img id="lightbox-img" src="" alt="Expanded screenshot" />
   </div>
 
+  <script src="liquid-drag.js"></script>
   <script>
     const shots = [
-      { src: "assets/screenshots/home.jpg", caption: "Home — Hero spotlight carousel & Continue Watching" },
-      { src: "assets/screenshots/top10.jpg", caption: "Top 10 & Trending Today — Regional rankings & poster grid" },
-      { src: "assets/screenshots/search.jpg", caption: "Search — Trending list & fast TMDB/fallback search" },
-      { src: "assets/screenshots/discover.jpg", caption: "Discover — Genre, type, and sort filtering" },
-      { src: "assets/screenshots/library.jpg", caption: "Library — Watchlist, Favorites, Completed, History & Playlists" },
-      { src: "assets/screenshots/settings.jpg", caption: "Settings — Liquid Glass, Terracotta Hearth, VLC Ready & Local Backup" }
+      { title: "Home", image: "assets/screenshots/home.jpg", background: "#1c1b19", color: "#efebe2", caption: "Home — Hero spotlight carousel & Continue Watching" },
+      { title: "Top 10", image: "assets/screenshots/top10.jpg", background: "#211d1a", color: "#efebe2", caption: "Top 10 & Trending Today — Regional rankings & poster grid" },
+      { title: "Search", image: "assets/screenshots/search.jpg", background: "#221e1b", color: "#efebe2", caption: "Search — Trending list & fast TMDB/fallback search" },
+      { title: "Discover", image: "assets/screenshots/discover.jpg", background: "#201c1a", color: "#efebe2", caption: "Discover — Genre, type, and sort filtering" },
+      { title: "Library", image: "assets/screenshots/library.jpg", background: "#1d1a18", color: "#efebe2", caption: "Library — Watchlist, Favorites, Completed, History & Playlists" },
+      { title: "Settings", image: "assets/screenshots/settings.jpg", background: "#1f1c19", color: "#efebe2", caption: "Settings — Liquid Glass, Terracotta Hearth, VLC Ready & Local Backup" }
     ];
 
-    const mainImg = document.getElementById("gallery-main");
     const capText = document.getElementById("gallery-caption-text");
-    function setShot(idx) {
+    function syncShotUI(idx) {
       const s = shots[idx];
       if (!s) return;
-      mainImg.src = s.src;
-      mainImg.alt = s.caption;
       capText.textContent = s.caption;
       document.querySelectorAll("[data-shot]").forEach((el) => {
         el.classList.toggle("active", Number(el.dataset.shot) === idx);
       });
     }
+
+    const lb = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lightbox-img");
+    function openLightbox(src) {
+      lbImg.src = src;
+      lb.classList.add("open");
+      lb.setAttribute("aria-hidden", "false");
+    }
+
+    const liquidDrag = new LiquidDrag("#liquid-drag-showcase", {
+      items: shots,
+      initialIndex: 0,
+      duration: 0.85,
+      dragSensitivity: 1,
+      distortion: 1,
+      dispersion: 1,
+      shine: 1,
+      titleSize: 1,
+      imageSize: 0.94,
+      rotateImages: false,
+      fontFamily: "Inter, Helvetica Neue, Arial, sans-serif",
+      fontWeight: 600,
+      maxDpr: 2,
+      draggable: true,
+      keyboard: true,
+      showArrows: true,
+      loop: true,
+      onChange: (idx) => syncShotUI(idx),
+      onSelect: (idx, item) => openLightbox(item.image)
+    });
+
     document.querySelectorAll("[data-shot]").forEach((el) => {
-      el.addEventListener("click", () => setShot(Number(el.dataset.shot)));
+      el.addEventListener("click", () => {
+        const idx = Number(el.dataset.shot);
+        syncShotUI(idx);
+        liquidDrag.goTo(idx);
+      });
     });
 
     document.querySelectorAll("[data-install]").forEach((btn) => {
@@ -793,14 +919,8 @@ cmake --install build --prefix ~/.local</pre>
       });
     });
 
-    const lb = document.getElementById("lightbox");
-    const lbImg = document.getElementById("lightbox-img");
     document.querySelectorAll("[data-lightbox]").forEach((img) => {
-      img.addEventListener("click", () => {
-        lbImg.src = img.src;
-        lb.classList.add("open");
-        lb.setAttribute("aria-hidden", "false");
-      });
+      img.addEventListener("click", () => openLightbox(img.src));
     });
     lb.addEventListener("click", () => {
       lb.classList.remove("open");
