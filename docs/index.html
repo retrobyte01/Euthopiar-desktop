@@ -7,8 +7,8 @@
   <meta name="description" content="Native C++17 + Qt 6 / QML desktop port of Euthopiar for Arch Linux and Windows with VLC playback, Liquid Glass UI, and local-only storage." />
   <meta name="theme-color" content="#191918" />
   <link rel="icon" type="image/svg+xml" href="assets/euthopiar.svg" />
-  <link rel="stylesheet" href="liquid-drag.css" />
-  <link rel="stylesheet" href="magic-bento.css" />
+  <link rel="stylesheet" href="liquid-drag.css?v=3" />
+  <link rel="stylesheet" href="magic-bento.css?v=3" />
   <style>
     :root {
       --bg: #191918;
@@ -243,6 +243,7 @@
     /* Sections */
     section {
       padding: 64px 0 24px;
+      scroll-margin-top: 90px;
     }
     .section-eyebrow {
       display: inline-flex;
@@ -732,8 +733,8 @@ cmake --install build --prefix ~/.local</pre>
     <img id="lightbox-img" src="" alt="Expanded screenshot" />
   </div>
 
-  <script src="liquid-drag.js"></script>
-  <script src="magic-bento.js"></script>
+  <script src="liquid-drag.js?v=3"></script>
+  <script src="magic-bento.js?v=3"></script>
   <script>
     // 1. MagicBento Features grid
     new MagicBento("#magic-bento-features", {
