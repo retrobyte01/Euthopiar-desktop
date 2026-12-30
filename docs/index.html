@@ -7,7 +7,7 @@
   <meta name="description" content="Native C++17 + Qt 6 / QML desktop port of Euthopiar for Arch Linux and Windows with VLC playback, Liquid Glass UI, and local-only storage." />
   <meta name="theme-color" content="#191918" />
   <link rel="icon" type="image/svg+xml" href="assets/euthopiar.svg" />
-  <link rel="stylesheet" href="liquid-drag.css?v=3" />
+  <link rel="stylesheet" href="liquid-drag.css?v=4" />
   <link rel="stylesheet" href="magic-bento.css?v=3" />
   <style>
     :root {
@@ -379,7 +379,7 @@
     }
 
     .liquid-drag-wrap {
-      height: 580px;
+      height: 620px;
       border-radius: 14px;
       overflow: hidden;
     }
@@ -394,7 +394,7 @@
     }
     .open-full-btn:hover { text-decoration: underline; }
     @media (max-width: 760px) {
-      .liquid-drag-wrap { height: 360px; }
+      .liquid-drag-wrap { height: 400px; }
     }
 
     /* Install panels */
@@ -733,7 +733,7 @@ cmake --install build --prefix ~/.local</pre>
     <img id="lightbox-img" src="" alt="Expanded screenshot" />
   </div>
 
-  <script src="liquid-drag.js?v=3"></script>
+  <script src="liquid-drag.js?v=4"></script>
   <script src="magic-bento.js?v=3"></script>
   <script>
     // 1. MagicBento Features grid
@@ -797,8 +797,8 @@ cmake --install build --prefix ~/.local</pre>
       distortion: 1,
       dispersion: 1,
       shine: 1,
-      titleSize: 1,
-      imageSize: 1.22,
+      titleSize: 0.9,
+      imageSize: 1.52,
       rotateImages: false,
       fontFamily: "Helvetica Neue, Arial, sans-serif",
       fontWeight: 500,
