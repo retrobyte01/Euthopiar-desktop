@@ -548,7 +548,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 2
                         Label {
-                            text: qsTr("Euthopiar Desktop v1.0.0")
+                            text: qsTr("Euthopiar Desktop v1.1.0")
                             font.pixelSize: 14; font.weight: Font.Bold
                             color: colors.textPrimary || "#EFEBE2"
                         }

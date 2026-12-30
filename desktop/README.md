@@ -1,13 +1,12 @@
-# Euthopiar Desktop v1.0.0 (Arch Linux)
+# Euthopiar Desktop v1.1.0 (Linux & Windows)
 
-Native **C++17 + Qt 6 / QML** Linux desktop port of [Euthopiar](https://github.com/TheARCreactorGUY/Euthopiar) for Arch Linux. Tested on Omarchy.
+Native **C++17 + Qt 6 / QML** desktop port of [Euthopiar](https://github.com/TheARCreactorGUY/Euthopiar) for Arch Linux and Windows. Tested on Omarchy.
 
-## What's New in v1.0.0
-- **VLC Media Player Backend**: Replaced `mpv` with native VLC playback (`vlc` + `vlc-plugin-ffmpeg`), using `--extraintf=oldrc --rc-fake-tty --rc-unix=` for reliable progress tracking on VLC 3.x and surfacing stderr errors cleanly instead of silent failures.
-- **Hardware Decoding Detection**: Dynamically probes whether `--avcodec-hw` is available before passing it so VLC never exits with an unknown-option error when `vlc-plugin-ffmpeg` is absent.
-- **Fast Search & Fallback**: Switched TMDB metadata requests to the active upstream endpoint with automatic `catalog.nuvio.tv` search fallback and stale-request cancellation.
-- **Low CPU & RAM**: Downsampled on-demand glass backdrop blur (`384×240`), idle mascot animations stopped when not loading, and bounded `sourceSize` image decoding across posters, thumbnails, and backdrops.
-- **Liquid Glass & 2× Wheel Scrolling**: Live `MultiEffect` backdrop blur, Terracotta Hearth theme (`#191918` + `#D97757`), System Theme support, and window-level `2×` mouse wheel scrolling (`WheelBooster`).
+## What's New in v1.1.0
+- **Search Fixed (`504` eliminated)**: Switched TMDB metadata requests from `db.wecollege.net/3` to the active upstream endpoint (`euthopiar-vault.sehgalvansh716.workers.dev/3`) with automatic `catalog.nuvio.tv` search fallback, stale-request cancellation, and `350ms` debounce.
+- **Much Lower CPU & RAM**: Downsampled the shared glass backdrop blur to `384×240` with on-demand `scheduleUpdate()`, stopped continuous idle mascot bobbing when not loading, replaced the mascot spark `Canvas` with lightweight `Text`, and added `sourceSize` bounds to all posters, thumbnails, stills, avatars, logos, and backdrops.
+- **Simplified Local-Only Storage**: Removed Google Sign-In and Supabase cloud sync (`cloudsync.*`) while preserving local JSON backup export/import.
+- **VLC Media Player Backend**: Native VLC playback (`vlc` + `vlc-plugin-ffmpeg` on Linux, `winget install VideoLAN.VLC` on Windows), with `oldrc` progress tracking and dynamic `--avcodec-hw` detection.
 
 ## Features
 - **Home & Top 10**: Full-bleed Hero carousel, live curated Euthopiar catalogs (`home_global.json`, `home_<region>.json`, `anime.json`, `topten.json`), Continue Watching row with progress bars, and category filter pills.
@@ -18,7 +17,7 @@ Native **C++17 + Qt 6 / QML** Linux desktop port of [Euthopiar](https://github.c
 - **Library, Playlists & Local Backup**: Atomic JSON persistence (`~/.local/share/euthopiar/` on Linux, `%LOCALAPPDATA%\euthopiar\` on Windows) for Watchlist, Favorites, Completed, Continue Watching, History, and custom Playlists, with local JSON backup/restore.
 - **Appearance**: Switch live between **Terracotta Hearth** (`#191918` + `#D97757`) and **System Theme** (`~/.config/euthopiar/theme/colors.toml` + Hyprland rounding) with Liquid Glass, Frosted Glass, or Warm Solid surfaces.
 
-## Install v1.0.0 (Arch Linux)
+## Install v1.1.0 (Arch Linux)
 Install runtime dependencies (including `vlc-plugin-ffmpeg` for H.264/HEVC decoding and optional `vlc-plugin-freetype` / `yt-dlp` for subtitles & trailers):
 ```bash
 sudo pacman -S --needed qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plugin-ffmpeg vlc-plugin-freetype nodejs yt-dlp
@@ -26,13 +25,13 @@ sudo pacman -S --needed qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plu
 
 ### Option 1: Arch Package (`.pkg.tar.zst`)
 ```bash
-curl -LO https://github.com/retrobyte01/Euthopiar-linux/releases/download/desktop-v1.0.0/euthopiar-desktop-1.0.0-1-x86_64.pkg.tar.zst
-sudo pacman -U euthopiar-desktop-1.0.0-1-x86_64.pkg.tar.zst
+curl -LO https://github.com/retrobyte01/Euthopiar-linux/releases/download/desktop-v1.1.0/euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst
 ```
 
 ### Option 2: User-Local Tarball (`~/.local`)
 ```bash
-curl -LO https://github.com/retrobyte01/Euthopiar-linux/releases/download/desktop-v1.0.0/euthopiar-linux-release-x86_64.tar.gz
+curl -LO https://github.com/retrobyte01/Euthopiar-linux/releases/download/desktop-v1.1.0/euthopiar-linux-release-x86_64.tar.gz
 mkdir -p euthopiar-pkg && tar -xzf euthopiar-linux-release-x86_64.tar.gz -C euthopiar-pkg
 ./euthopiar-pkg/install.sh
 ```

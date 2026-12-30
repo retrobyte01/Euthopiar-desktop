@@ -102,11 +102,11 @@ jobs:
             ## Euthopiar Desktop for Arch Linux (`${{ steps.meta.outputs.tag }}`)
 
             Native C++ / Qt 6 / QML port of Euthopiar with:
-            - Live Euthopiar curated catalogs + TMDB metadata proxy (`db.wecollege.net/3`)
+            - Live Euthopiar curated catalogs + upstream TMDB metadata proxy with `catalog.nuvio.tv` search fallback
             - Official Euthopiar QuickJS streaming plugins (via Node.js)
-            - Native `VLC` playback with `User-Agent`/`Referer` forwarding, subtitles, and RC socket progress tracking
-            - Terracotta Hearth & System Live themes with Liquid Glass
-            - Local Watchlist, Favorites, Completed, Continue Watching, History & Playlists
+            - Native `VLC` playback with `User-Agent`/`Referer` forwarding, subtitles, and `oldrc` progress tracking
+            - Terracotta Hearth & System Live themes with downsampled on-demand Liquid Glass
+            - Local Watchlist, Favorites, Completed, Continue Watching, History, Playlists & JSON backup/restore
 
             ### Install on Arch Linux (Recommended — `.pkg.tar.zst`)
             ```bash
@@ -121,7 +121,8 @@ jobs:
             ```
 
             ### Runtime Dependencies
-            `qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plugin-ffmpeg nodejs`
+            - **Linux**: `qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plugin-ffmpeg nodejs` (optional: `vlc-plugin-freetype yt-dlp`)
+            - **Windows**: `winget install VideoLAN.VLC OpenJS.NodeJS.LTS yt-dlp.yt-dlp`
           files: |
             euthopiar-linux-release-x86_64.tar.gz
             euthopiar-linux-debug-x86_64.tar.gz
