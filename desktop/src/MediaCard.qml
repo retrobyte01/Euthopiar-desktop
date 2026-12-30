@@ -59,6 +59,7 @@ Item {
             id: posterImg
             anchors.fill: parent
             source: root.item.posterUrl || ""
+            sourceSize: Qt.size(Math.round(root.cardWidth * 2), Math.round(root.cardHeight * 2))
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true

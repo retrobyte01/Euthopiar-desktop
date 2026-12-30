@@ -15,7 +15,8 @@
 namespace {
 
 constexpr const char *kStaticCatalogBase = "https://thearcreactorguy.github.io/Euthopiar-Catalogs";
-constexpr const char *kTmdbProxyBase = "https://db.wecollege.net/3";
+constexpr const char *kTmdbProxyBase = "https://euthopiar-vault.sehgalvansh716.workers.dev/3";
+constexpr const char *kNuvioCatalogBase = "https://catalog.nuvio.tv";
 constexpr const char *kTmdbOfficialBase = "https://api.themoviedb.org/3";
 constexpr const char *kTmdbImageBase = "https://image.tmdb.org/t/p/";
 constexpr const char *kUserAgent =
@@ -179,6 +180,40 @@ QVariantMap CatalogClient::normalizeTmdbItem(const QVariantMap &raw, const QStri
     out["originalLanguage"] = origLang;
     out["genres"] = QVariantList();
     return out;
+}
+
+QVariantMap CatalogClient::normalizeNuvioMeta(const QVariantMap &raw, const QString &forcedType) {
+    QString id = raw.value("id").toString().trimmed();
+    if (id.startsWith("tmdb:", Qt::CaseInsensitive) || id.startsWith("tmdb/", Qt::CaseInsensitive))
+        id = id.mid(5);
+    if (id.isEmpty())
+        return {};
+
+    const QString rawType = !forcedType.isEmpty() ? forcedType : raw.value("type").toString();
+    const QString normType = normalizeMediaType(rawType, {}, raw.value("genres").toList());
+
+    int year = raw.value("year").toInt();
+    if (year <= 0) {
+        const QString rel = raw.value("releaseInfo").toString().trimmed();
+        if (rel.size() >= 4)
+            year = rel.left(4).toInt();
+    }
+
+    QVariantMap out;
+    out["id"] = id;
+    out["title"] = raw.value("name").toString().trimmed();
+    out["type"] = normType;
+    out["year"] = year;
+    out["rating"] = raw.value("imdbRating").toString().trimmed();
+    out["rtRating"] = QString();
+    out["posterUrl"] = raw.value("poster").toString().trimmed();
+    out["backdropUrl"] = raw.value("background").toString().trimmed();
+    out["logoUrl"] = raw.value("logo").toString().trimmed();
+    out["overview"] = raw.value("description").toString();
+    out["contentRating"] = QString();
+    out["originalLanguage"] = QString();
+    out["genres"] = raw.value("genres").toList();
+    return out.value("title").toString().isEmpty() ? QVariantMap{} : out;
 }
 
 void CatalogClient::parseAndEmitHome(const QByteArray &data) {
@@ -367,6 +402,10 @@ void CatalogClient::fetchTopTen() {
 void CatalogClient::searchMulti(const QString &query, const QString &typeFilter, int year) {
     const QString trimmed = query.trimmed();
     const qint64 serial = ++m_searchSerial;
+    if (m_activeSearchReply) {
+        m_activeSearchReply->abort();
+        m_activeSearchReply.clear();
+    }
     if (trimmed.isEmpty()) {
         emit searchReady(trimmed, {});
         return;
@@ -385,11 +424,19 @@ void CatalogClient::searchMulti(const QString &query, const QString &typeFilter,
     }
 
     QNetworkReply *reply = m_net.get(makeRequest(buildTmdbUrl(endpoint, params)));
+    m_activeSearchReply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, trimmed, typeFilter, year, serial] {
+        if (m_activeSearchReply == reply)
+            m_activeSearchReply.clear();
         reply->deleteLater();
         if (serial != m_searchSerial)
             return;
         if (reply->error() != QNetworkReply::NoError) {
+            // Fall back to catalog.nuvio.tv search when using the shared proxy.
+            if (m_apiKey.isEmpty() && reply->error() != QNetworkReply::OperationCanceledError) {
+                searchNuvioFallback(trimmed, typeFilter, year, serial);
+                return;
+            }
             emit errorOccurred(tr("Search failed: %1").arg(reply->errorString()));
             emit searchReady(trimmed, {});
             return;
@@ -411,6 +458,54 @@ void CatalogClient::searchMulti(const QString &query, const QString &typeFilter,
         }
         emit searchReady(trimmed, items);
     });
+}
+
+void CatalogClient::searchNuvioFallback(const QString &query, const QString &typeFilter, int year, qint64 serial) {
+    const QString encoded = QString::fromUtf8(QUrl::toPercentEncoding(query));
+    QStringList targets;
+    if (typeFilter == "movie")
+        targets << "movie";
+    else if (typeFilter == "tv" || typeFilter == "anime")
+        targets << "series";
+    else
+        targets << "movie" << "series";
+
+    auto pending = std::make_shared<int>(targets.size());
+    auto merged = std::make_shared<QVariantList>();
+    auto anySuccess = std::make_shared<bool>(false);
+    auto lastError = std::make_shared<QString>();
+
+    for (const QString &kind : targets) {
+        const QString catId = (kind == "movie") ? "popular-movies" : "popular-series";
+        const QUrl url(QString::fromLatin1(kNuvioCatalogBase) + "/catalog/" + kind + "/" + catId + "/search=" + encoded + ".json");
+        QNetworkReply *reply = m_net.get(makeRequest(url));
+        connect(reply, &QNetworkReply::finished, this,
+                [this, reply, query, typeFilter, year, serial, kind, pending, merged, anySuccess, lastError] {
+                    reply->deleteLater();
+                    if (serial != m_searchSerial)
+                        return;
+                    if (reply->error() == QNetworkReply::NoError) {
+                        *anySuccess = true;
+                        const QJsonObject root = QJsonDocument::fromJson(reply->readAll()).object();
+                        const QString forced = (kind == "movie") ? "movie" : "tv";
+                        for (const QJsonValue &v : root.value("metas").toArray()) {
+                            const QVariantMap item = normalizeNuvioMeta(v.toObject().toVariantMap(), forced);
+                            if (item.isEmpty())
+                                continue;
+                            if (year > 1900 && item.value("year").toInt() != year)
+                                continue;
+                            merged->append(item);
+                        }
+                    } else {
+                        *lastError = reply->errorString();
+                    }
+                    if (--(*pending) == 0) {
+                        if (!*anySuccess && !lastError->isEmpty())
+                            emit errorOccurred(tr("Search failed: %1").arg(*lastError));
+                        emit searchReady(query, *merged);
+                    }
+                });
+    }
 }
 
 void CatalogClient::fetchDetails(const QString &id, const QString &type) {

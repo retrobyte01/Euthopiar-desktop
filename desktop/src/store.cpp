@@ -3,9 +3,11 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QUrl>
 #include <QUuid>
 
 namespace {
@@ -107,10 +109,6 @@ void Store::loadAll() {
         {"subdlApiKey", ""},
         {"traktClientId", ""},
         {"simklClientId", ""},
-        {"supabaseUrl", ""},
-        {"supabaseAnonKey", ""},
-        {"googleClientId", ""},
-        {"googleClientSecret", ""},
         {"officialRepoUrl", QString::fromLatin1(kDefaultRepoUrl)}
     };
     if (const QJsonValue v = readJson("settings.json"); v.isObject()) {
@@ -487,4 +485,73 @@ bool Store::isInPlaylist(const QString &playlistId, const QString &id, const QSt
         }
     }
     return false;
+}
+
+bool Store::exportBackup(const QString &filePath) const {
+    if (filePath.trimmed().isEmpty())
+        return false;
+    QString target = filePath.trimmed();
+    if (target.startsWith("file://"))
+        target = QUrl(target).toLocalFile();
+    QDir().mkpath(QFileInfo(target).absolutePath());
+
+    QJsonObject backup{
+        {"version", 1},
+        {"exportedAt", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
+        {"library", QJsonArray::fromVariantList(libraryItems("all"))},
+        {"history", QJsonArray::fromVariantList(historyItems())},
+        {"playlists", QJsonArray::fromVariantList(playlists())},
+        {"settings", QJsonObject::fromVariantMap(settings())}
+    };
+    QSaveFile file(target);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    const QByteArray bytes = QJsonDocument(backup).toJson(QJsonDocument::Indented);
+    return file.write(bytes) == bytes.size() && file.commit();
+}
+
+bool Store::importBackup(const QString &filePath) {
+    if (filePath.trimmed().isEmpty())
+        return false;
+    QString source = filePath.trimmed();
+    if (source.startsWith("file://"))
+        source = QUrl(source).toLocalFile();
+    QFile file(source);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QJsonObject backup = QJsonDocument::fromJson(file.readAll()).object();
+    if (backup.isEmpty())
+        return false;
+
+    for (const QJsonValue &v : backup.value("library").toArray()) {
+        const QVariantMap m = v.toObject().toVariantMap();
+        const QString id = m.value("id").toString();
+        const QString type = m.value("type").toString();
+        if (m.value("watchlist").toBool() && !isInBucket(id, type, "watchlist"))
+            toggleBucket(m, "watchlist");
+        if (m.value("favorites").toBool() && !isInBucket(id, type, "favorites"))
+            toggleBucket(m, "favorites");
+        if (m.value("completed").toBool() && !isInBucket(id, type, "completed"))
+            toggleBucket(m, "completed");
+    }
+    for (const QJsonValue &v : backup.value("history").toArray()) {
+        const QVariantMap m = v.toObject().toVariantMap();
+        recordProgress(m, m.value("season").toInt(), m.value("episode").toInt(),
+                       m.value("positionSec").toDouble(), m.value("durationSec").toDouble(),
+                       m.value("completed").toBool());
+    }
+    for (const QJsonValue &v : backup.value("playlists").toArray()) {
+        const QJsonObject pl = v.toObject();
+        const QString name = pl.value("name").toString().trimmed();
+        if (name.isEmpty())
+            continue;
+        const QString pid = createPlaylist(name);
+        for (const QJsonValue &iv : pl.value("items").toArray())
+            addToPlaylist(pid, iv.toObject().toVariantMap());
+    }
+    emit libraryChanged();
+    emit historyChanged();
+    emit playlistsChanged();
+    return true;
 }

@@ -257,7 +257,7 @@ Item {
                                 eyeColor: root.colors.bg || "#191918"
                                 animated: false
                             }
-                            Image { id: histPoster; anchors.fill: parent; source: histRow.modelData.posterUrl || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                            Image { id: histPoster; anchors.fill: parent; source: histRow.modelData.posterUrl || ""; sourceSize: Qt.size(96, 132); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true

@@ -43,6 +43,7 @@ Item {
                 Image {
                     anchors.fill: parent
                     source: root.d.backdropUrl || root.d.posterUrl || ""
+                    sourceSize: Qt.size(1280, 720)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                 }
@@ -110,6 +111,7 @@ Item {
                         id: detailsLogo
                         visible: (root.d.logoUrl || "").length > 0 && status === Image.Ready
                         source: root.d.logoUrl || ""
+                        sourceSize: Qt.size(480, 160)
                         Layout.maximumWidth: 340
                         Layout.maximumHeight: 100
                         fillMode: Image.PreserveAspectFit
@@ -404,6 +406,7 @@ Item {
                                         id: epStill
                                         anchors.fill: parent
                                         source: modelData.stillUrl || ""
+                                        sourceSize: Qt.size(304, 168)
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
                                     }
@@ -523,6 +526,7 @@ Item {
                                         Image {
                                             anchors.fill: parent
                                             source: castCard.modelData.profileUrl || ""
+                                            sourceSize: Qt.size(96, 96)
                                             fillMode: Image.PreserveAspectCrop
                                             asynchronous: true
                                         }

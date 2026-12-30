@@ -5,7 +5,8 @@ Native **C++17 + Qt 6 / QML** Linux desktop port of [Euthopiar](https://github.c
 ## What's New in v1.0.0
 - **VLC Media Player Backend**: Replaced `mpv` with native VLC playback (`vlc` + `vlc-plugin-ffmpeg`), using `--extraintf=oldrc --rc-fake-tty --rc-unix=` for reliable progress tracking on VLC 3.x and surfacing stderr errors cleanly instead of silent failures.
 - **Hardware Decoding Detection**: Dynamically probes whether `--avcodec-hw` is available before passing it so VLC never exits with an unknown-option error when `vlc-plugin-ffmpeg` is absent.
-- **Google Sign-In & Cloud Sync**: Saves Supabase URL, Anon Key, and Google Client ID before launching OAuth, normalizes URLs, and falls back to `xdg-open` / `gio open` so browser redirects work reliably.
+- **Fast Search & Fallback**: Switched TMDB metadata requests to the active upstream endpoint with automatic `catalog.nuvio.tv` search fallback and stale-request cancellation.
+- **Low CPU & RAM**: Downsampled on-demand glass backdrop blur (`384×240`), idle mascot animations stopped when not loading, and bounded `sourceSize` image decoding across posters, thumbnails, and backdrops.
 - **Liquid Glass & 2× Wheel Scrolling**: Live `MultiEffect` backdrop blur, Terracotta Hearth theme (`#191918` + `#D97757`), System Theme support, and window-level `2×` mouse wheel scrolling (`WheelBooster`).
 
 ## Features
@@ -14,7 +15,7 @@ Native **C++17 + Qt 6 / QML** Linux desktop port of [Euthopiar](https://github.c
 - **Details, Cast & Episodes**: Full-bleed backdrops, transparent clear title logos, IMDb/TMDb ratings, Season selector with episode stills/overviews/progress, Cast & Crew, More Like This, and Trailer playback in `VLC` (via `yt-dlp`).
 - **Euthopiar QuickJS Plugins**: Directly downloads and runs the official [TheARCreactorGUY/Plugins](https://github.com/TheARCreactorGUY/Plugins) providers (and custom repos or local `.js` scripts) in parallel via the bundled Node.js host (`src/plugin_runner.mjs`), with quality/audio/HDR/codec parsing and deduplication.
 - **Native `VLC` Playback**: Forwards CDN `User-Agent` and `Referer` headers (respecting presigned storage and neutral-UA hosts), attaches external WebVTT/SRT subtitles via `:input-slave=`, resumes from saved position, and polls real-time playback progress over VLC's UNIX domain `oldrc` socket. Note: stock VLC 3.x CLI does not support arbitrary custom HTTP headers (such as `X-Api-Key`, `Origin`, or `Cookie`).
-- **Library, Playlists & Cloud Sync**: Atomic JSON persistence (`~/.local/share/euthopiar/`) for Watchlist, Favorites, Completed, Continue Watching, History, and custom Playlists, with optional Google Sign-In + Supabase sync and local JSON backup/restore.
+- **Library, Playlists & Local Backup**: Atomic JSON persistence (`~/.local/share/euthopiar/` on Linux, `%LOCALAPPDATA%\euthopiar\` on Windows) for Watchlist, Favorites, Completed, Continue Watching, History, and custom Playlists, with local JSON backup/restore.
 - **Appearance**: Switch live between **Terracotta Hearth** (`#191918` + `#D97757`) and **System Theme** (`~/.config/euthopiar/theme/colors.toml` + Hyprland rounding) with Liquid Glass, Frosted Glass, or Warm Solid surfaces.
 
 ## Install v1.0.0 (Arch Linux)
@@ -72,4 +73,3 @@ Windows builds are compiled and tested via **`.github/workflows/windows-desktop-
 
 ## First Launch
 Open **Settings (`S`)** → click **Sync Official Plugins** to install Euthopiar's streaming providers, then pick any movie, series, or anime and press **Play**.
-To enable **Google Sign-In & Cloud Sync**, fill in your **Supabase URL**, **Supabase Anon Key** (and optionally **Google Client ID**) in Settings before clicking **Sign in with Google**.

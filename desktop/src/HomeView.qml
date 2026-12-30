@@ -72,6 +72,7 @@ Item {
                     id: heroBackdrop
                     anchors.fill: parent
                     source: root.heroItem ? (root.heroItem.backdropUrl || root.heroItem.posterUrl || "") : ""
+                    sourceSize: Qt.size(1280, 720)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true
@@ -136,6 +137,7 @@ Item {
                         id: heroLogo
                         visible: root.heroItem && (root.heroItem.logoUrl || "").length > 0 && status === Image.Ready
                         source: root.heroItem ? (root.heroItem.logoUrl || "") : ""
+                        sourceSize: Qt.size(480, 160)
                         Layout.maximumWidth: 360
                         Layout.maximumHeight: 112
                         fillMode: Image.PreserveAspectFit

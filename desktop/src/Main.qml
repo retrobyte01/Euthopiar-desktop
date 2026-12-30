@@ -26,11 +26,30 @@ ApplicationWindow {
         return f instanceof TextInput || f instanceof TextEdit;
     }
 
+    property int blurRevision: 0
+
+    function scheduleBackdropUpdate() {
+        backdropUpdateTimer.restart();
+    }
+
+    Timer {
+        id: backdropUpdateTimer
+        interval: 40
+        repeat: false
+        onTriggered: {
+            if (win.colors.glassStyle !== "solid") {
+                blurredBackdrop.scheduleUpdate();
+                win.blurRevision += 1;
+            }
+        }
+    }
+
     readonly property var colors: useSystemTheme ? ({
         isLight: theme.light,
         glassStyle: backend.glassStyle || "liquid",
         glassIntensity: backend.glassIntensity,
         blurSource: blurredBackdrop,
+        blurRevision: win.blurRevision,
         bg: theme.background,
         surfaceLow: theme.light ? "#F2EFEA" : "#22211F",
         surfaceMid: theme.light ? "#E6E1D9" : "#2A2825",
@@ -53,6 +72,7 @@ ApplicationWindow {
         glassStyle: backend.glassStyle || "liquid",
         glassIntensity: backend.glassIntensity,
         blurSource: blurredBackdrop,
+        blurRevision: win.blurRevision,
         bg: "#191918",
         surfaceLow: "#22211F",
         surfaceMid: "#2A2825",
@@ -126,11 +146,12 @@ ApplicationWindow {
         }
     }
 
-    // Live GPU-blurred backdrop (ambient glows + active artwork) so Liquid and
-    // Frosted Glass surfaces genuinely refract rich color and light behind them.
+    // Pre-blurred, downsampled GPU backdrop (384x240) refreshed on demand so
+    // Liquid/Frosted Glass stays smooth with minimal CPU, GPU, and RAM usage.
     Item {
         id: rawBackdrop
-        anchors.fill: parent
+        width: 384
+        height: 240
         visible: false
 
         Rectangle {
@@ -140,20 +161,26 @@ ApplicationWindow {
 
         // Diffused artwork layer behind every page
         Image {
+            id: rawBackdropImage
             anchors.fill: parent
             source: {
                 if (win.currentPage === "details" && backend.currentDetails && backend.currentDetails.backdropUrl)
                     return backend.currentDetails.backdropUrl;
                 return (backend.heroItems || []).length > 0 ? (backend.heroItems[0].backdropUrl || "") : "";
             }
+            sourceSize: Qt.size(384, 240)
             fillMode: Image.PreserveAspectCrop
             opacity: win.colors.glassStyle === "liquid"
                      ? (win.isLight ? 0.30 : 0.44)
                      : (win.isLight ? 0.16 : 0.24)
             asynchronous: true
+            onStatusChanged: if (status === Image.Ready) win.scheduleBackdropUpdate()
+            onSourceChanged: win.scheduleBackdropUpdate()
+            onOpacityChanged: win.scheduleBackdropUpdate()
         }
 
         Canvas {
+            id: rawBackdropGlows
             anchors.fill: parent
             property color glowA: win.colors.accent
             property color glowB: win.colors.accentWarm || "#E89373"
@@ -163,8 +190,7 @@ ApplicationWindow {
             onGlowBChanged: requestPaint()
             onLightModeChanged: requestPaint()
             onLiquidModeChanged: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
+            onPainted: win.scheduleBackdropUpdate()
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.clearRect(0, 0, width, height);
@@ -201,16 +227,29 @@ ApplicationWindow {
     }
 
     MultiEffect {
-        id: blurredBackdrop
-        anchors.fill: parent
-        visible: win.colors.glassStyle !== "solid"
+        id: blurredCore
+        width: 384
+        height: 240
+        visible: false
         source: rawBackdrop
         blurEnabled: true
         blur: win.colors.glassStyle === "liquid" ? 1.0 : 0.78
-        blurMax: 64
+        blurMax: 32
         saturation: win.colors.glassStyle === "liquid" ? 0.35 : 0.12
         autoPaddingEnabled: false
     }
+
+    ShaderEffectSource {
+        id: blurredBackdrop
+        anchors.fill: parent
+        visible: win.colors.glassStyle !== "solid"
+        sourceItem: blurredCore
+        live: false
+        smooth: true
+    }
+
+    onCurrentPageChanged: scheduleBackdropUpdate()
+    Component.onCompleted: scheduleBackdropUpdate()
 
     Item {
         anchors.fill: parent
@@ -402,46 +441,6 @@ ApplicationWindow {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: backend.stopPlayback()
-                        }
-                    }
-
-                    // Signed-in account pill
-                    GlassSurface {
-                        visible: backend.signedIn
-                        Layout.preferredHeight: 36
-                        Layout.preferredWidth: accRow.implicitWidth + 20
-                        colors: win.colors
-                        tier: "pill"
-                        radiusValue: 18
-                        RowLayout {
-                            id: accRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Rectangle {
-                                Layout.preferredWidth: 18
-                                Layout.preferredHeight: 18
-                                radius: 9
-                                color: colors.accent
-                                Label {
-                                    anchors.centerIn: parent
-                                    text: (backend.accountName || backend.accountEmail || "U").charAt(0).toUpperCase()
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    color: colors.accentFg
-                                }
-                            }
-                            Label {
-                                text: backend.accountName || backend.accountEmail
-                                font.pixelSize: 12
-                                color: colors.textPrimary
-                                elide: Text.ElideRight
-                                Layout.maximumWidth: 110
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: win.navigate("settings")
                         }
                     }
 

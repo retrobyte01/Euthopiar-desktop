@@ -18,17 +18,20 @@ Item {
     property real bobOffset: 0
     property bool blinking: false
 
+    // Only bounce continuously while actively thinking/loading so idle CPU stays near 0%.
     SequentialAnimation on bobOffset {
-        running: root.animated
+        running: root.animated && root.thinking && root.visible
         loops: Animation.Infinite
-        NumberAnimation { to: root.thinking ? -4.5 * root.s : -2.2 * root.s; duration: root.thinking ? 420 : 1200; easing.type: Easing.InOutSine }
-        NumberAnimation { to: 0; duration: root.thinking ? 420 : 1200; easing.type: Easing.InOutSine }
+        NumberAnimation { to: -4.5 * root.s; duration: 420; easing.type: Easing.InOutSine }
+        NumberAnimation { to: 0; duration: 420; easing.type: Easing.InOutSine }
     }
 
+    onThinkingChanged: if (!thinking) bobOffset = 0
+
     Timer {
-        interval: 3400
+        interval: 4500
         repeat: true
-        running: root.animated
+        running: root.animated && root.visible
         onTriggered: {
             root.blinking = true;
             unblink.restart();
@@ -140,28 +143,16 @@ Item {
             }
         }
 
-        // Little floating spark dot while thinking/loading
-        Canvas {
+        // Little floating spark dot while thinking/loading (lightweight Text, no Canvas buffer)
+        Text {
             visible: root.thinking
             x: 34 * root.s
-            y: 1 * root.s
-            width: 12 * root.s
-            height: 12 * root.s
-            onPaint: {
-                var ctx = getContext("2d");
-                ctx.clearRect(0, 0, width, height);
-                ctx.fillStyle = "#F0EBE1";
-                var c = width / 2;
-                ctx.beginPath();
-                ctx.moveTo(c, 0);
-                ctx.quadraticCurveTo(c, c, width, c);
-                ctx.quadraticCurveTo(c, c, c, height);
-                ctx.quadraticCurveTo(c, c, 0, c);
-                ctx.quadraticCurveTo(c, c, c, 0);
-                ctx.fill();
-            }
+            y: -1 * root.s
+            text: "✦"
+            font.pixelSize: Math.max(8, Math.round(12 * root.s))
+            color: "#F0EBE1"
             SequentialAnimation on opacity {
-                running: root.thinking
+                running: root.thinking && root.visible
                 loops: Animation.Infinite
                 NumberAnimation { to: 1.0; duration: 400 }
                 NumberAnimation { to: 0.3; duration: 400 }

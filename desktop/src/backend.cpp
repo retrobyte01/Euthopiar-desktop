@@ -8,8 +8,7 @@
 Backend::Backend(const QString &dataDir, bool autoLoad, QObject *parent)
     : QObject(parent)
     , m_store(dataDir, this)
-    , m_plugins(m_store.pluginsDir(), this)
-    , m_sync(&m_store, this) {
+    , m_plugins(m_store.pluginsDir(), this) {
     m_catalog.setTmdbApiKey(tmdbApiKey());
     m_catalog.setRegionPreset(regionPreset());
 
@@ -27,18 +26,6 @@ Backend::Backend(const QString &dataDir, bool autoLoad, QObject *parent)
         m_catalog.setTmdbApiKey(tmdbApiKey());
         m_catalog.setRegionPreset(regionPreset());
         emit settingsChanged();
-        emit syncChanged();
-    });
-
-    // Cloud sync signals
-    connect(&m_sync, &CloudSync::stateChanged, this, &Backend::syncChanged);
-    connect(&m_sync, &CloudSync::syncMessage, this, [this](const QString &msg) {
-        setStatus(msg);
-    });
-    connect(&m_sync, &CloudSync::dataMerged, this, [this] {
-        emit libraryChanged();
-        emit historyChanged();
-        emit playlistsChanged();
     });
 
     // Catalog signals
@@ -453,22 +440,6 @@ bool Backend::installLocalPlugin(const QString &filePath) {
     return ok;
 }
 
-void Backend::signInWithGoogle() {
-    m_sync.startGoogleSignIn();
-}
-
-void Backend::cancelSignIn() {
-    m_sync.cancelSignIn();
-}
-
-void Backend::signOut() {
-    m_sync.signOut();
-}
-
-void Backend::syncNow() {
-    m_sync.syncNow();
-}
-
 QString Backend::defaultBackupPath() const {
     return m_store.dataDir() + "/backups/euthopiar-backup-"
            + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".json";
@@ -476,15 +447,14 @@ QString Backend::defaultBackupPath() const {
 
 bool Backend::exportBackup(const QString &filePath) {
     const QString target = filePath.trimmed().isEmpty() ? defaultBackupPath() : filePath.trimmed();
-    const bool ok = m_sync.exportBackup(target);
+    const bool ok = m_store.exportBackup(target);
     setStatus(ok ? tr("Saved backup to %1").arg(target) : tr("Could not save backup."));
     return ok;
 }
 
 bool Backend::importBackup(const QString &filePath) {
-    const bool ok = m_sync.importBackup(filePath);
-    if (!ok)
-        setStatus(tr("Could not import backup file."));
+    const bool ok = m_store.importBackup(filePath);
+    setStatus(ok ? tr("Backup imported.") : tr("Could not import backup file."));
     return ok;
 }
 

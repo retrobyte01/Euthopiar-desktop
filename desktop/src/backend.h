@@ -7,14 +7,12 @@
 #include <QVariantMap>
 
 #include "catalogclient.h"
-#include "cloudsync.h"
-#include "vlcplayer.h"
 #include "pluginengine.h"
 #include "store.h"
+#include "vlcplayer.h"
 
 // Facade exposed to QML as `backend`. Owns persistence, catalog/TMDB fetching,
-// the Euthopiar JavaScript plugin engine, Google/Supabase cloud sync, and
-// native VLC playback with RC socket IPC.
+// the Euthopiar JavaScript plugin engine, and native VLC playback with RC IPC.
 class Backend : public QObject {
     Q_OBJECT
 
@@ -65,18 +63,6 @@ class Backend : public QObject {
     Q_PROPERTY(bool pluginsSyncing READ pluginsSyncing NOTIFY pluginsChanged)
     Q_PROPERTY(int enabledPluginCount READ enabledPluginCount NOTIFY pluginsChanged)
 
-    // Account & Cloud Sync
-    Q_PROPERTY(bool signedIn READ signedIn NOTIFY syncChanged)
-    Q_PROPERTY(bool syncBusy READ syncBusy NOTIFY syncChanged)
-    Q_PROPERTY(bool syncConfigured READ syncConfigured NOTIFY syncChanged)
-    Q_PROPERTY(bool supabaseConfigured READ supabaseConfigured NOTIFY syncChanged)
-    Q_PROPERTY(QString accountEmail READ accountEmail NOTIFY syncChanged)
-    Q_PROPERTY(QString accountName READ accountName NOTIFY syncChanged)
-    Q_PROPERTY(QString accountAvatar READ accountAvatar NOTIFY syncChanged)
-    Q_PROPERTY(QString accountProvider READ accountProvider NOTIFY syncChanged)
-    Q_PROPERTY(QString lastSyncedText READ lastSyncedText NOTIFY syncChanged)
-    Q_PROPERTY(QString syncError READ syncError NOTIFY syncChanged)
-
     // Settings
     Q_PROPERTY(QString appearanceMode READ appearanceMode NOTIFY settingsChanged)
     Q_PROPERTY(QString glassStyle READ glassStyle NOTIFY settingsChanged)
@@ -89,10 +75,6 @@ class Backend : public QObject {
     Q_PROPERTY(QString subdlApiKey READ subdlApiKey NOTIFY settingsChanged)
     Q_PROPERTY(QString traktClientId READ traktClientId NOTIFY settingsChanged)
     Q_PROPERTY(QString simklClientId READ simklClientId NOTIFY settingsChanged)
-    Q_PROPERTY(QString supabaseUrl READ supabaseUrl NOTIFY settingsChanged)
-    Q_PROPERTY(QString supabaseAnonKey READ supabaseAnonKey NOTIFY settingsChanged)
-    Q_PROPERTY(QString googleClientId READ googleClientId NOTIFY settingsChanged)
-    Q_PROPERTY(QString googleClientSecret READ googleClientSecret NOTIFY settingsChanged)
     Q_PROPERTY(QString officialRepoUrl READ officialRepoUrl NOTIFY settingsChanged)
 
 public:
@@ -137,17 +119,6 @@ public:
     bool pluginsSyncing() const { return m_plugins.isSyncing(); }
     int enabledPluginCount() const;
 
-    bool signedIn() const { return m_sync.isSignedIn(); }
-    bool syncBusy() const { return m_sync.isBusy(); }
-    bool syncConfigured() const { return m_sync.isConfigured(); }
-    bool supabaseConfigured() const { return m_sync.hasSupabaseConfig(); }
-    QString accountEmail() const { return m_sync.email(); }
-    QString accountName() const { return m_sync.displayName(); }
-    QString accountAvatar() const { return m_sync.avatarUrl(); }
-    QString accountProvider() const { return m_sync.provider(); }
-    QString lastSyncedText() const { return m_sync.lastSyncedText(); }
-    QString syncError() const { return m_sync.lastError(); }
-
     QString appearanceMode() const { return m_store.setting("appearanceMode", "obsidian").toString(); }
     QString glassStyle() const { return m_store.setting("glassStyle", "liquid").toString(); }
     double glassIntensity() const { return m_store.setting("glassIntensity", 0.72).toDouble(); }
@@ -159,10 +130,6 @@ public:
     QString subdlApiKey() const { return m_store.setting("subdlApiKey", "").toString(); }
     QString traktClientId() const { return m_store.setting("traktClientId", "").toString(); }
     QString simklClientId() const { return m_store.setting("simklClientId", "").toString(); }
-    QString supabaseUrl() const { return m_store.setting("supabaseUrl", "").toString(); }
-    QString supabaseAnonKey() const { return m_store.setting("supabaseAnonKey", "").toString(); }
-    QString googleClientId() const { return m_store.setting("googleClientId", "").toString(); }
-    QString googleClientSecret() const { return m_store.setting("googleClientSecret", "").toString(); }
     QString officialRepoUrl() const { return m_store.setting("officialRepoUrl", "").toString(); }
 
     // Catalog & search
@@ -207,11 +174,7 @@ public:
     Q_INVOKABLE bool removePlugin(const QString &pluginId);
     Q_INVOKABLE bool installLocalPlugin(const QString &filePath);
 
-    // Account & Cloud Sync
-    Q_INVOKABLE void signInWithGoogle();
-    Q_INVOKABLE void cancelSignIn();
-    Q_INVOKABLE void signOut();
-    Q_INVOKABLE void syncNow();
+    // Local backup
     Q_INVOKABLE bool exportBackup(const QString &filePath = {});
     Q_INVOKABLE bool importBackup(const QString &filePath);
     Q_INVOKABLE QString defaultBackupPath() const;
@@ -232,7 +195,6 @@ signals:
     void historyChanged();
     void playlistsChanged();
     void pluginsChanged();
-    void syncChanged();
     void settingsChanged();
     void playingChanged();
 
@@ -243,7 +205,6 @@ private:
     Store m_store;
     CatalogClient m_catalog;
     PluginEngine m_plugins;
-    CloudSync m_sync;
     VlcPlayer m_vlc;
 
     QString m_statusMessage;

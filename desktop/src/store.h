@@ -48,6 +48,10 @@ public:
     void removeFromPlaylist(const QString &playlistId, const QString &id, const QString &type);
     bool isInPlaylist(const QString &playlistId, const QString &id, const QString &type) const;
 
+    // Local JSON backup
+    bool exportBackup(const QString &filePath) const;
+    bool importBackup(const QString &filePath);
+
 signals:
     void settingsChanged();
     void libraryChanged();

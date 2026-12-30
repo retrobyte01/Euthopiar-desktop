@@ -1,13 +1,16 @@
 #pragma once
 
 #include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
 
 // Asynchronous client for Euthopiar's static curated catalogs and TMDB
-// metadata proxy (db.wecollege.net/3 or api.themoviedb.org/3 with user key).
+// metadata proxy (euthopiar-vault worker, with catalog.nuvio.tv search fallback,
+// or api.themoviedb.org/3 with user key).
 class CatalogClient : public QObject {
     Q_OBJECT
 
@@ -28,6 +31,7 @@ public:
 
     static QVariantMap normalizeStaticItem(const QVariantMap &raw);
     static QVariantMap normalizeTmdbItem(const QVariantMap &raw, const QString &forcedType = {});
+    static QVariantMap normalizeNuvioMeta(const QVariantMap &raw, const QString &forcedType = {});
 
 signals:
     void homeCatalogReady(const QVariantList &rows, const QVariantList &heroItems);
@@ -46,7 +50,10 @@ private:
     void writeCache(const QString &key, const QByteArray &data) const;
     void parseAndEmitHome(const QByteArray &data);
 
+    void searchNuvioFallback(const QString &query, const QString &typeFilter, int year, qint64 serial);
+
     QNetworkAccessManager m_net;
+    QPointer<QNetworkReply> m_activeSearchReply;
     QString m_apiKey;
     QString m_region = "global";
     QString m_cacheDir;

@@ -33,16 +33,16 @@ Item {
                 color: colors.textPrimary || "#EFEBE2"
             }
 
-            // Account & Google Cloud Sync
+            // Local JSON backup card
             GlassSurface {
                 Layout.fillWidth: true
-                Layout.preferredHeight: syncCol.implicitHeight + 36
+                Layout.preferredHeight: backupCol.implicitHeight + 36
                 colors: root.colors
                 tier: "card"
                 radiusValue: 16
 
                 ColumnLayout {
-                    id: syncCol
+                    id: backupCol
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
@@ -53,16 +53,15 @@ Item {
                         Layout.fillWidth: true
                         spacing: 14
                         ClaudeMascot {
-                            size: 44
+                            size: 40
                             bodyColor: colors.accent || "#D97757"
                             eyeColor: colors.bg || "#191918"
-                            thinking: backend.syncBusy
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
                             Label {
-                                text: qsTr("Account & Cloud Sync")
+                                text: qsTr("Local Backup")
                                 font.pixelSize: 18; font.weight: Font.Bold
                                 color: colors.textPrimary || "#EFEBE2"
                             }
@@ -71,122 +70,7 @@ Item {
                                 wrapMode: Text.WordWrap
                                 font.pixelSize: 12
                                 color: colors.textMuted || "#867F74"
-                                text: backend.signedIn
-                                      ? (backend.accountName + " (" + backend.accountEmail + ")" + (backend.lastSyncedText.length > 0 ? " · " + qsTr("Last synced %1").arg(backend.lastSyncedText) : ""))
-                                      : qsTr("Sign in with Google to sync Watchlist, History, and Playlists via Supabase (compatible with Euthopiar Mobile/TV schema).")
-                            }
-                        }
-
-                        Rectangle {
-                            visible: !backend.signedIn
-                            Layout.preferredHeight: 38
-                            Layout.preferredWidth: gBtnLbl.implicitWidth + 32
-                            radius: 19
-                            color: backend.syncBusy ? (colors.surfaceHigh || "#34312D") : (colors.pillActiveBg || "#D97757")
-                            Label {
-                                id: gBtnLbl
-                                anchors.centerIn: parent
-                                text: backend.syncBusy ? qsTr("Waiting for browser…") : qsTr("Sign in with Google")
-                                font.pixelSize: 13; font.weight: Font.Bold
-                                color: backend.syncBusy ? (colors.textPrimary || "#EFEBE2") : (colors.pillActiveFg || "#191918")
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (backend.syncBusy) {
-                                        backend.cancelSignIn();
-                                        return;
-                                    }
-                                    backend.setSetting("supabaseUrl", supabaseUrlInput.text.trim());
-                                    backend.setSetting("supabaseAnonKey", supabaseKeyInput.text.trim());
-                                    backend.setSetting("googleClientId", googleClientIdInput.text.trim());
-                                    backend.signInWithGoogle();
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            visible: backend.signedIn
-                            Layout.preferredHeight: 36
-                            Layout.preferredWidth: snLbl.implicitWidth + 24
-                            radius: 18
-                            color: colors.accent || "#D97757"
-                            Label { id: snLbl; anchors.centerIn: parent; text: backend.syncBusy ? qsTr("Syncing…") : qsTr("Sync Now"); font.pixelSize: 12; font.bold: true; color: colors.accentFg || "#191918" }
-                            MouseArea { anchors.fill: parent; enabled: !backend.syncBusy; cursorShape: Qt.PointingHandCursor; onClicked: backend.syncNow() }
-                        }
-
-                        Rectangle {
-                            visible: backend.signedIn
-                            Layout.preferredHeight: 36
-                            Layout.preferredWidth: soLbl.implicitWidth + 22
-                            radius: 18
-                            color: "transparent"
-                            border.color: colors.borderActive || "#44D97757"
-                            Label { id: soLbl; anchors.centerIn: parent; text: qsTr("Sign Out"); font.pixelSize: 12; color: colors.textPrimary || "#EFEBE2" }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: backend.signOut() }
-                        }
-                    }
-
-                    Label {
-                        visible: backend.syncError.length > 0
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: backend.syncError
-                        font.pixelSize: 12
-                        color: colors.accentWarm || "#E89373"
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Label { text: qsTr("Supabase URL"); Layout.preferredWidth: 160; font.pixelSize: 12; color: colors.textSecondary || "#B3B3BD" }
-                        Rectangle {
-                            Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
-                            color: colors.isLight ? "#10000000" : "#18FFFFFF"; border.color: colors.border || "#22FFFFFF"
-                            TextInput {
-                                id: supabaseUrlInput
-                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                verticalAlignment: TextInput.AlignVCenter; color: colors.textPrimary || "#FFFFFF"
-                                font.pixelSize: 12; clip: true; selectByMouse: true
-                                text: backend.supabaseUrl
-                                onEditingFinished: backend.setSetting("supabaseUrl", text.trim())
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Label { text: qsTr("Supabase Anon Key"); Layout.preferredWidth: 160; font.pixelSize: 12; color: colors.textSecondary || "#B3B3BD" }
-                        Rectangle {
-                            Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
-                            color: colors.isLight ? "#10000000" : "#18FFFFFF"; border.color: colors.border || "#22FFFFFF"
-                            TextInput {
-                                id: supabaseKeyInput
-                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                verticalAlignment: TextInput.AlignVCenter; color: colors.textPrimary || "#FFFFFF"
-                                font.pixelSize: 12; clip: true; selectByMouse: true; echoMode: TextInput.Password
-                                text: backend.supabaseAnonKey
-                                onEditingFinished: backend.setSetting("supabaseAnonKey", text.trim())
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Label { text: qsTr("Google Client ID"); Layout.preferredWidth: 160; font.pixelSize: 12; color: colors.textSecondary || "#B3B3BD" }
-                        Rectangle {
-                            Layout.fillWidth: true; Layout.preferredHeight: 34; radius: 8
-                            color: colors.isLight ? "#10000000" : "#18FFFFFF"; border.color: colors.border || "#22FFFFFF"
-                            TextInput {
-                                id: googleClientIdInput
-                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                                verticalAlignment: TextInput.AlignVCenter; color: colors.textPrimary || "#FFFFFF"
-                                font.pixelSize: 12; clip: true; selectByMouse: true
-                                text: backend.googleClientId
-                                onEditingFinished: backend.setSetting("googleClientId", text.trim())
+                                text: qsTr("Export or import your Watchlist, History, and Playlists as a local JSON file.")
                             }
                         }
                     }

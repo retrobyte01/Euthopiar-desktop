@@ -20,7 +20,7 @@ Item {
 
     Timer {
         id: debounce
-        interval: 280
+        interval: 350
         onTriggered: root.runSearch()
     }
 
@@ -252,6 +252,7 @@ Item {
                                 id: trPoster
                                 anchors.fill: parent
                                 source: trendRow.modelData.posterUrl || ""
+                                sourceSize: Qt.size(96, 136)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                             }

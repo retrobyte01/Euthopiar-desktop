@@ -215,6 +215,21 @@ private slots:
         QCOMPARE(anime.value("type").toString(), QString("anime"));
         QCOMPARE(anime.value("year").toInt(), 2013);
         QCOMPARE(anime.value("rating").toString(), QString("8.7"));
+
+        const QVariantMap nuvio = CatalogClient::normalizeNuvioMeta({
+            {"id", "tmdb:157336"},
+            {"name", "Interstellar"},
+            {"type", "movie"},
+            {"releaseInfo", "2014"},
+            {"imdbRating", "8.7"},
+            {"poster", "https://image.tmdb.org/t/p/w500/p.jpg"},
+            {"background", "https://image.tmdb.org/t/p/w1280/b.jpg"}
+        });
+        QCOMPARE(nuvio.value("id").toString(), QString("157336"));
+        QCOMPARE(nuvio.value("title").toString(), QString("Interstellar"));
+        QCOMPARE(nuvio.value("year").toInt(), 2014);
+        QCOMPARE(nuvio.value("rating").toString(), QString("8.7"));
+        QCOMPARE(nuvio.value("posterUrl").toString(), QString("https://image.tmdb.org/t/p/w500/p.jpg"));
     }
 
     void themeFallsBack() {

@@ -23,8 +23,10 @@ Rectangle {
                                         ? colors.accent
                                         : Qt.rgba(0.85, 0.467, 0.341, 1.0)
     readonly property Item blurItem: (colors && colors.blurSource) ? colors.blurSource : null
+    readonly property int blurRevision: (colors && colors.blurRevision !== undefined) ? colors.blurRevision : 0
     readonly property bool useLiveBlur: style !== "solid"
                                         && blurItem !== null
+                                        && glass.visible
                                         && (tier === "chrome" || tier === "modal")
                                         && width > 0 && height > 0
 
@@ -41,6 +43,7 @@ Rectangle {
         const sw = Math.max(1, Math.min(bw - sx, glass.width));
         const sh = Math.max(1, Math.min(bh - sy, glass.height));
         glass.sampleRect = Qt.rect(sx, sy, sw, sh);
+        liveBackdropSource.scheduleUpdate();
     }
 
     onXChanged: updateSampleRect()
@@ -49,6 +52,7 @@ Rectangle {
     onHeightChanged: updateSampleRect()
     onVisibleChanged: if (visible) updateSampleRect()
     onBlurItemChanged: updateSampleRect()
+    onBlurRevisionChanged: if (useLiveBlur) liveBackdropSource.scheduleUpdate()
     Component.onCompleted: updateSampleRect()
 
     radius: radiusValue
@@ -98,7 +102,7 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: 150 } }
     Behavior on border.color { ColorAnimation { duration: 150 } }
 
-    // Live blurred backdrop refraction for non-scrolling chrome & modals,
+    // On-demand blurred backdrop refraction for non-scrolling chrome & modals,
     // clipped cleanly to the rounded glass shape so corners never bleed.
     ShaderEffectSource {
         id: liveBackdropSource
@@ -106,7 +110,7 @@ Rectangle {
         visible: false
         sourceItem: glass.useLiveBlur ? glass.blurItem : null
         sourceRect: glass.sampleRect
-        live: true
+        live: false
         recursive: false
         smooth: true
     }
