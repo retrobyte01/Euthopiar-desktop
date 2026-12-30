@@ -489,6 +489,31 @@ private slots:
         const QString expectedSlave = ":input-slave=https://subs.example.com/1.vtt#https://subs.example.com/2.srt#https://subs.example.com/3.vtt#https://subs.example.com/4.vtt";
         QVERIFY(args.contains(expectedSlave));
 
+        // Spaces and non-ASCII UTF-8 in subtitle URLs must be percent-encoded for VLC 3.x,
+        // already-encoded URLs stay unchanged, and English tracks are prioritized first.
+        QCOMPARE(VlcPlayer::encodeMrlUrl("https://cache.vdrk.site/v3/tv/4604/1/8/Czech - Čeština.vtt"),
+                 QString("https://cache.vdrk.site/v3/tv/4604/1/8/Czech%20-%20%C4%8Ce%C5%A1tina.vtt"));
+        QCOMPARE(VlcPlayer::encodeMrlUrl("https://cdn.example.com/a%20b.vtt?sig=1+2%2F3"),
+                 QString("https://cdn.example.com/a%20b.vtt?sig=1+2%2F3"));
+
+        const QStringList utf8SubArgs = VlcPlayer::buildStreamArgs(
+            {{"title", "Show"}}, 1, 8,
+            {{"url", "https://cdn.example.com/ep.m3u8"},
+             {"subtitles", QVariantList{
+                 QVariantMap{{"url", "https://cache.vdrk.site/v3/tv/4604/1/8/Czech - Čeština.vtt"}},
+                 QVariantMap{{"url", "https://cache.vdrk.site/v3/tv/4604/1/8/Danish - Dansk.vtt"}},
+                 QVariantMap{{"url", "https://cache.vdrk.site/v3/tv/4604/1/8/Dutch - Nederlands.vtt"}},
+                 QVariantMap{{"url", "https://cache.vdrk.site/v3/tv/4604/1/8/French - Français.vtt"}},
+                 QVariantMap{{"url", "https://cache.vdrk.site/v3/tv/4604/1/8/English - English.vtt"}}
+             }}},
+            0.0, false, {}, "", false, false);
+        const QString expectedUtf8Slave =
+            ":input-slave=https://cache.vdrk.site/v3/tv/4604/1/8/English%20-%20English.vtt"
+            "#https://cache.vdrk.site/v3/tv/4604/1/8/Czech%20-%20%C4%8Ce%C5%A1tina.vtt"
+            "#https://cache.vdrk.site/v3/tv/4604/1/8/Danish%20-%20Dansk.vtt"
+            "#https://cache.vdrk.site/v3/tv/4604/1/8/Dutch%20-%20Nederlands.vtt";
+        QVERIFY2(utf8SubArgs.contains(expectedUtf8Slave), qPrintable(utf8SubArgs.join(' ')));
+
         // Presigned storage URL skips Referer; hakunaymatata skips UA and Referer.
         // Without vlc-plugin-ffmpeg, --avcodec-hw is omitted so VLC never exits with code 1.
         const QStringList presignedArgs = VlcPlayer::buildStreamArgs(

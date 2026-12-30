@@ -109,6 +109,25 @@ bool VlcPlayer::looksLikeSubtitleUrl(const QString &url) {
     return true;
 }
 
+QString VlcPlayer::encodeMrlUrl(const QString &url) {
+    const QString trimmed = url.trimmed();
+    if (trimmed.isEmpty())
+        return {};
+    bool needsEncoding = false;
+    for (const QChar &ch : trimmed) {
+        if (ch.isSpace() || ch.unicode() > 127) {
+            needsEncoding = true;
+            break;
+        }
+    }
+    if (!needsEncoding)
+        return trimmed;
+    const QUrl parsed(trimmed, QUrl::TolerantMode);
+    if (!parsed.isValid())
+        return trimmed;
+    return QString::fromLatin1(parsed.toEncoded());
+}
+
 bool VlcPlayer::isPresignedStorageUrl(const QString &url) {
     const QString lower = url.trimmed().toLower();
     const QString host = QUrl(lower).host();
@@ -200,13 +219,14 @@ QStringList VlcPlayer::buildStreamArgs(const QVariantMap &mediaItem,
     if (!extraArgs.trimmed().isEmpty())
         args.append(QProcess::splitCommand(extraArgs.trimmed()));
 
-    const QString url = stream.value("url").toString().trimmed();
+    const QString rawUrl = stream.value("url").toString().trimmed();
+    const QString url = encodeMrlUrl(rawUrl);
     args << url;
 
     // Per-input HTTP options MUST follow the MRL and use the ':' prefix.
     // Stock VLC 3.x CLI supports User-Agent and Referer per input, not arbitrary headers.
-    const bool neutralUa = requiresDefaultUserAgent(url);
-    const bool skipReferer = neutralUa || isPresignedStorageUrl(url);
+    const bool neutralUa = requiresDefaultUserAgent(rawUrl);
+    const bool skipReferer = neutralUa || isPresignedStorageUrl(rawUrl);
     const QVariantMap headers = stream.value("headers").toMap();
     for (auto it = headers.begin(); it != headers.end(); ++it) {
         const QString k = it.key().trimmed().remove('\r').remove('\n');
@@ -220,17 +240,43 @@ QStringList VlcPlayer::buildStreamArgs(const QVariantMap &mediaItem,
     }
 
     // Attach external WebVTT/SRT subtitles using :input-slave= (cap at 4).
+    // Prioritize English tracks first and percent-encode spaces/non-ASCII chars
+    // because VLC 3.x rejects raw spaces/UTF-8 in :input-slave= MRLs.
     const QVariantList subs = stream.value("subtitles").toList();
-    QStringList subUrls;
+    QStringList englishSubs;
+    QStringList otherSubs;
+    QStringList seenSubs;
+    auto isEnglishSub = [](const QVariantMap &sub, const QString &rawSubUrl) {
+        const QString lang = sub.value("lang").toString().trimmed().toLower();
+        const QString label = sub.value("label").toString().trimmed().toLower();
+        const QString lowerUrl = rawSubUrl.toLower();
+        return lang == "en" || lang == "eng" || lang.startsWith("en-") || lang.startsWith("en_")
+               || lang.contains("english") || label.contains("english")
+               || lowerUrl.contains("/english") || lowerUrl.contains("_en.") || lowerUrl.contains("-en.");
+    };
     for (const QVariant &sv : subs) {
-        QString subUrl = sv.toMap().value("url").toString().trimmed();
-        if (!looksLikeSubtitleUrl(subUrl))
+        const QVariantMap subMap = sv.toMap();
+        const QString rawSubUrl = subMap.value("url").toString().trimmed();
+        if (!looksLikeSubtitleUrl(rawSubUrl))
             continue;
-        subUrl.replace('#', "%23");
-        subUrls << subUrl;
+        QString encodedSub = encodeMrlUrl(rawSubUrl);
+        encodedSub.replace('#', "%23");
+        if (seenSubs.contains(encodedSub))
+            continue;
+        seenSubs << encodedSub;
+        if (isEnglishSub(subMap, rawSubUrl))
+            englishSubs << encodedSub;
+        else
+            otherSubs << encodedSub;
+    }
+    QStringList subUrls = englishSubs;
+    for (const QString &u : otherSubs) {
         if (subUrls.size() >= 4)
             break;
+        subUrls << u;
     }
+    if (subUrls.size() > 4)
+        subUrls = subUrls.mid(0, 4);
     if (!subUrls.isEmpty())
         args << ":input-slave=" + subUrls.join('#');
 

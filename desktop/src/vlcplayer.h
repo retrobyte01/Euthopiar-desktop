@@ -43,6 +43,7 @@ public:
     static QString vlcInstallHint();
     static QString ytDlpInstallHint();
     static bool looksLikeSubtitleUrl(const QString &url);
+    static QString encodeMrlUrl(const QString &url);
     static bool isPresignedStorageUrl(const QString &url);
     static bool requiresDefaultUserAgent(const QString &url);
     static bool supportsAvcodecHw(const QString &vlcExe);
