@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Euthopiar Desktop — Native Qt 6 Media Client for Linux &amp; Windows</title>
+  <meta name="description" content="Native C++17 + Qt 6 / QML desktop port of Euthopiar for Arch Linux and Windows with VLC playback, Liquid Glass UI, and local-only storage." />
+  <meta name="theme-color" content="#191918" />
+  <link rel="icon" type="image/svg+xml" href="assets/euthopiar.svg" />
+  <style>
+    :root {
+      --bg: #191918;
+      --surface-low: #22211f;
+      --surface-mid: #2a2825;
+      --surface-high: #34312d;
+      --accent: #d97757;
+      --accent-warm: #e89373;
+      --accent-fg: #191918;
+      --text: #efebe2;
+      --text-sec: #b7b0a4;
+      --text-muted: #867f74;
+      --border: rgba(236, 230, 220, 0.14);
+      --border-strong: rgba(255, 250, 242, 0.24);
+      --radius: 16px;
+      --max-w: 1120px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient Terracotta Hearth blurred backdrop (mirrors Main.qml) */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 60% 50% at 18% 12%, rgba(217, 119, 87, 0.24), transparent 68%),
+        radial-gradient(ellipse 52% 48% at 84% 80%, rgba(232, 147, 115, 0.18), transparent 66%),
+        radial-gradient(ellipse 40% 36% at 52% 42%, rgba(217, 119, 87, 0.10), transparent 72%),
+        var(--bg);
+    }
+    .backdrop::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, transparent 0%, rgba(25, 25, 24, 0.55) 100%);
+      pointer-events: none;
+    }
+
+    /* Liquid Glass surface mirroring GlassSurface.qml */
+    .glass {
+      position: relative;
+      background: linear-gradient(180deg, rgba(255, 250, 242, 0.08) 0%, rgba(34, 33, 31, 0.52) 42%, rgba(217, 119, 87, 0.06) 100%);
+      backdrop-filter: blur(22px) saturate(1.28);
+      -webkit-backdrop-filter: blur(22px) saturate(1.28);
+      border: 1px solid var(--border-strong);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 250, 242, 0.24),
+        inset 0 -1px 0 rgba(217, 119, 87, 0.20),
+        0 18px 48px rgba(0, 0, 0, 0.34);
+    }
+
+    .container {
+      width: min(100% - 40px, var(--max-w));
+      margin: 0 auto;
+    }
+
+    /* Floating top navigation dock */
+    header {
+      position: sticky;
+      top: 16px;
+      z-index: 40;
+      padding: 0 20px;
+      margin-top: 16px;
+    }
+    .topbar {
+      width: min(100%, var(--max-w));
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.02em;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+    }
+    .nav-dock {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+    }
+    .nav-dock a {
+      text-decoration: none;
+      color: var(--text-sec);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 999px;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .nav-dock a:hover, .nav-dock a.active {
+      background: rgba(236, 230, 220, 0.11);
+      color: var(--text);
+    }
+    .nav-dock a.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+    }
+    .gh-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 9px 18px;
+      border-radius: 999px;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .gh-pill:hover {
+      transform: translateY(-1px);
+      border-color: rgba(217, 119, 87, 0.65);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 36px;
+      text-align: center;
+    }
+    .version-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--accent-warm);
+      margin-bottom: 22px;
+      text-decoration: none;
+    }
+    .version-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #7ac493;
+      box-shadow: 0 0 8px #7ac493;
+    }
+    .hero h1 {
+      margin: 0 auto;
+      max-width: 760px;
+      font-size: clamp(2.4rem, 5.2vw, 4.1rem);
+      font-weight: 900;
+      line-height: 1.06;
+      letter-spacing: -0.025em;
+    }
+    .hero h1 span {
+      color: var(--accent);
+    }
+    .hero p.lead {
+      margin: 18px auto 30px;
+      max-width: 640px;
+      font-size: clamp(1.02rem, 1.8vw, 1.18rem);
+      color: var(--text-sec);
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 22px;
+      border-radius: 999px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-warm), var(--accent));
+      color: var(--accent-fg);
+      box-shadow: 0 10px 28px rgba(217, 119, 87, 0.32);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-glass {
+      color: var(--text);
+    }
+    .btn-glass:hover { border-color: rgba(217, 119, 87, 0.65); }
+    .meta-note {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Hero Preview Frame */
+    .hero-shot {
+      margin-top: 38px;
+      padding: 10px;
+      border-radius: 22px;
+    }
+    .hero-shot img {
+      display: block;
+      width: 100%;
+      border-radius: 14px;
+      cursor: zoom-in;
+    }
+
+    /* Sections */
+    section {
+      padding: 64px 0 24px;
+    }
+    .section-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .section-eyebrow::before {
+      content: "";
+      width: 4px;
+      height: 14px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+    .section-title {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    .section-sub {
+      margin: 0 0 28px;
+      color: var(--text-sec);
+      max-width: 640px;
+    }
+
+    /* Features Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .feature-card {
+      padding: 22px;
+      border-radius: var(--radius);
+    }
+    .feature-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: rgba(217, 119, 87, 0.16);
+      border: 1px solid rgba(217, 119, 87, 0.34);
+      color: var(--accent-warm);
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+    }
+    .feature-card h3 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .feature-card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--text-sec);
+    }
+
+    /* Screenshot Gallery */
+    .gallery-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-sec);
+      background: rgba(34, 33, 31, 0.62);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .gallery-frame {
+      padding: 10px;
+      border-radius: 20px;
+    }
+    .gallery-frame img {
+      width: 100%;
+      display: block;
+      border-radius: 12px;
+      cursor: zoom-in;
+    }
+    .gallery-caption {
+      margin: 12px 6px 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      color: var(--text-sec);
+    }
+    .thumb-grid {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+    }
+    .thumb {
+      padding: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      background: var(--surface-low);
+      cursor: pointer;
+      opacity: 0.68;
+      transition: all 0.15s ease;
+    }
+    .thumb img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+    .thumb:hover { opacity: 0.92; }
+    .thumb.active {
+      opacity: 1;
+      border-color: var(--accent);
+    }
+
+    /* Install panels */
+    .install-panel {
+      display: none;
+      padding: 26px;
+      border-radius: 18px;
+    }
+    .install-panel.active { display: block; }
+    .install-panel h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+    .install-panel p {
+      margin: 0 0 12px;
+      color: var(--text-sec);
+      font-size: 0.93rem;
+    }
+    .code-wrap {
+      position: relative;
+      margin: 0 0 20px;
+      background: rgba(18, 17, 16, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 52px 14px 16px;
+      overflow-x: auto;
+    }
+    .code-wrap:last-child { margin-bottom: 0; }
+    .code-wrap pre {
+      margin: 0;
+      font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+      color: #f3ede2;
+      white-space: pre;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      background: rgba(236, 230, 220, 0.10);
+      border: 1px solid var(--border);
+      color: var(--text-sec);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    /* Shortcuts + Legal */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .info-card {
+      padding: 24px;
+      border-radius: var(--radius);
+    }
+    .info-card h3 {
+      margin: 0 0 12px;
+      font-size: 1.08rem;
+    }
+    .shortcut-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .shortcut-table td {
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(236, 230, 220, 0.08);
+    }
+    .shortcut-table tr:last-child td { border-bottom: 0; }
+    kbd {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(236, 230, 220, 0.10);
+      border: 1px solid var(--border);
+      color: var(--accent-warm);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .info-card ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-sec);
+      font-size: 0.9rem;
+    }
+    .info-card li { margin-bottom: 6px; }
+    .info-card a { color: var(--accent-warm); text-decoration: none; }
+    .info-card a:hover { text-decoration: underline; }
+    .disclaimer {
+      margin-top: 12px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    footer {
+      padding: 48px 0 56px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+    footer a { color: var(--text-sec); text-decoration: none; }
+    footer a:hover { color: var(--accent-warm); }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(14, 14, 13, 0.90);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: min(100%, 1280px);
+      max-height: 90vh;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (max-width: 760px) {
+      .nav-dock { display: none; }
+      .thumb-grid { grid-template-columns: repeat(3, 1fr); }
+      .hero { padding-top: 38px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header>
+    <div class="topbar">
+      <a class="brand" href="#">
+        <img src="assets/euthopiar.svg" alt="Euthopiar icon" />
+        <span>euthopiar</span>
+      </a>
+
+      <nav class="nav-dock glass" aria-label="Primary">
+        <a href="#features" class="active">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="#credits">Credits &amp; Legal</a>
+      </nav>
+
+      <a class="gh-pill glass" href="https://github.com/retrobyte01/Euthopiar-desktop" target="_blank" rel="noopener">
+        GitHub ↗
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <a class="version-pill glass" id="version-pill" href="https://github.com/retrobyte01/Euthopiar-desktop/releases/latest" target="_blank" rel="noopener">
+        <span class="version-dot"></span>
+        <span id="version-text">Latest Release · desktop-v1.1.0</span>
+      </a>
+
+      <h1>Movies, series &amp; anime<br />in <span>warm liquid glass.</span></h1>
+      <p class="lead">
+        Native <strong>C++17 + Qt 6 / QML</strong> desktop port of Euthopiar for
+        <strong>Arch Linux</strong> and <strong>Windows</strong> — with VLC playback,
+        fast TMDB search, and local-only storage.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" id="dl-pkg" href="https://github.com/retrobyte01/Euthopiar-desktop/releases/latest/download/euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst">
+          Download for Arch Linux (.pkg.tar.zst)
+        </a>
+        <a class="btn btn-glass glass" id="dl-win" href="https://github.com/retrobyte01/Euthopiar-desktop/releases/latest/download/euthopiar-windows-release-x86_64.zip">
+          Download for Windows (.zip)
+        </a>
+        <a class="btn btn-glass glass" id="dl-tar" href="https://github.com/retrobyte01/Euthopiar-desktop/releases/latest/download/euthopiar-linux-release-x86_64.tar.gz">
+          Linux Tarball
+        </a>
+      </div>
+      <div class="meta-note">MIT Licensed · No account or cloud login required · External VLC &amp; Node.js support</div>
+
+      <div class="hero-shot glass">
+        <img src="assets/screenshots/home.jpg" alt="Euthopiar Desktop Home screen" data-lightbox />
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="section-eyebrow">Built for desktop</div>
+      <h2 class="section-title">Everything you need, nothing bloated.</h2>
+      <p class="section-sub">
+        Designed for instant startup, low idle CPU and RAM, and smooth native scrolling on both Linux and Windows.
+      </p>
+
+      <div class="features-grid">
+        <article class="feature-card glass">
+          <div class="feature-icon">▶</div>
+          <h3>Native VLC Playback</h3>
+          <p>Launches VLC with header forwarding, percent-encoded English-first external subtitles, hardware decoding detection, and <code>oldrc</code> progress tracking.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="feature-icon">⌕</div>
+          <h3>Fast Search &amp; Fallback</h3>
+          <p>TMDB metadata search with automatic <code>catalog.nuvio.tv</code> fallback, stale-request cancellation, type/year filters, and genre discovery.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="feature-icon">✦</div>
+          <h3>Liquid Glass Theme</h3>
+          <p>Terracotta Hearth palette (<code>#191918</code> &amp; <code>#D97757</code>) with Liquid Glass, Frosted Glass, Warm Solid, and System Theme support.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="feature-icon">⚡</div>
+          <h3>Light on CPU &amp; RAM</h3>
+          <p>Downsampled on-demand backdrop blur (<code>384×240</code>), idle animations stopped when not loading, and bounded <code>sourceSize</code> image decoding.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="feature-icon">◫</div>
+          <h3>Local-Only Library</h3>
+          <p>Watchlist, Favorites, Completed, Continue Watching, History, and Playlists stored atomically as local JSON — with backup export &amp; import.</p>
+        </article>
+        <article class="feature-card glass">
+          <div class="feature-icon">⊞</div>
+          <h3>External Plugin Host</h3>
+          <p>Runs user-installed QuickJS-style provider scripts in parallel via Node.js. No third-party provider scripts are bundled in the app or repo.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="section-eyebrow">Preview</div>
+      <h2 class="section-title">Explore the interface.</h2>
+      <p class="section-sub">Click any view below (or click the screenshot to expand it full screen).</p>
+
+      <div class="gallery-tabs" role="tablist">
+        <button class="tab-btn active" data-shot="0" role="tab">Home</button>
+        <button class="tab-btn" data-shot="1" role="tab">Top 10</button>
+        <button class="tab-btn" data-shot="2" role="tab">Search</button>
+        <button class="tab-btn" data-shot="3" role="tab">Discover</button>
+        <button class="tab-btn" data-shot="4" role="tab">Library</button>
+        <button class="tab-btn" data-shot="5" role="tab">Settings</button>
+      </div>
+
+      <div class="gallery-frame glass">
+        <img id="gallery-main" src="assets/screenshots/home.jpg" alt="Home screen" data-lightbox />
+        <div class="gallery-caption">
+          <span id="gallery-caption-text">Home — Hero spotlight carousel &amp; Continue Watching</span>
+          <span>Click image to enlarge</span>
+        </div>
+      </div>
+
+      <div class="thumb-grid">
+        <button class="thumb active" data-shot="0" aria-label="Home"><img src="assets/screenshots/home.jpg" alt="Home" /></button>
+        <button class="thumb" data-shot="1" aria-label="Top 10"><img src="assets/screenshots/top10.jpg" alt="Top 10" /></button>
+        <button class="thumb" data-shot="2" aria-label="Search"><img src="assets/screenshots/search.jpg" alt="Search" /></button>
+        <button class="thumb" data-shot="3" aria-label="Discover"><img src="assets/screenshots/discover.jpg" alt="Discover" /></button>
+        <button class="thumb" data-shot="4" aria-label="Library"><img src="assets/screenshots/library.jpg" alt="Library" /></button>
+        <button class="thumb" data-shot="5" aria-label="Settings"><img src="assets/screenshots/settings.jpg" alt="Settings" /></button>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="section-eyebrow">Install Guide</div>
+      <h2 class="section-title">Up and running in a minute.</h2>
+      <p class="section-sub">Choose your platform below. Runtime tools (VLC, Node.js, optional yt-dlp) are installed externally.</p>
+
+      <div class="gallery-tabs" role="tablist">
+        <button class="tab-btn active" data-install="arch" role="tab">Arch Linux (.pkg.tar.zst)</button>
+        <button class="tab-btn" data-install="tarball" role="tab">Linux Tarball (~/.local)</button>
+        <button class="tab-btn" data-install="windows" role="tab">Windows (Portable x64)</button>
+        <button class="tab-btn" data-install="source" role="tab">Build from Source</button>
+      </div>
+
+      <div class="install-panel glass active" data-panel="arch">
+        <h3>1. Install runtime dependencies</h3>
+        <p><code>vlc-plugin-ffmpeg</code> enables H.264/HEVC decoding; <code>vlc-plugin-freetype</code> and <code>yt-dlp</code> are optional for subtitle rendering and trailers.</p>
+        <div class="code-wrap">
+          <pre>sudo pacman -S --needed qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plugin-ffmpeg vlc-plugin-freetype nodejs yt-dlp</pre>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <h3>2. Download &amp; install package</h3>
+        <div class="code-wrap">
+          <pre id="cmd-arch">curl -LO https://github.com/retrobyte01/Euthopiar-desktop/releases/latest/download/euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst</pre>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div class="install-panel glass" data-panel="tarball">
+        <h3>Install without root into <code>~/.local</code></h3>
+        <p>Make sure <code>qt6-base</code>, <code>qt6-declarative</code>, <code>qt6-svg</code>, <code>qt6-wayland</code>, <code>vlc</code>, <code>vlc-plugin-ffmpeg</code>, and <code>nodejs</code> are installed.</p>
+        <div class="code-wrap">
+          <pre id="cmd-tar">curl -LO https://github.com/retrobyte01/Euthopiar-desktop/releases/latest/download/euthopiar-linux-release-x86_64.tar.gz
+mkdir -p euthopiar-pkg && tar -xzf euthopiar-linux-release-x86_64.tar.gz -C euthopiar-pkg
+./euthopiar-pkg/install.sh</pre>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div class="install-panel glass" data-panel="windows">
+        <h3>1. Download &amp; extract portable archive</h3>
+        <p>Download <strong>euthopiar-windows-release-x86_64.zip</strong> from GitHub Releases, extract it to any folder, and run <code>euthopiar.exe</code>.</p>
+        <h3>2. Install external runtime tools</h3>
+        <div class="code-wrap">
+          <pre>winget install VideoLAN.VLC OpenJS.NodeJS.LTS yt-dlp.yt-dlp</pre>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <p class="meta-note">Data is stored in <code>%LOCALAPPDATA%\euthopiar\</code>. VLC &amp; Node.js are auto-detected on <code>PATH</code> and standard <code>Program Files</code> paths.</p>
+      </div>
+
+      <div class="install-panel glass" data-panel="source">
+        <h3>Build &amp; test on Arch Linux</h3>
+        <div class="code-wrap">
+          <pre>git clone https://github.com/retrobyte01/Euthopiar-desktop.git
+cd Euthopiar-desktop/desktop
+sudo pacman -S --needed base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plugin-ffmpeg nodejs
+./bin/build && ./bin/test -V
+cmake --install build --prefix ~/.local</pre>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="credits">
+      <div class="two-col">
+        <div class="info-card glass">
+          <h3>Keyboard Shortcuts</h3>
+          <table class="shortcut-table">
+            <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Switch Home / Search / Discover / Library</td></tr>
+            <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
+            <tr><td><kbd>S</kbd></td><td>Open Settings &amp; Plugins</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Close dialog or go back</td></tr>
+            <tr><td><kbd>?</kbd></td><td>Show or hide shortcuts</td></tr>
+            <tr><td><kbd>Q</kbd> / <kbd>Ctrl+Q</kbd></td><td>Quit</td></tr>
+          </table>
+        </div>
+
+        <div class="info-card glass">
+          <h3>Credits, License &amp; Legal</h3>
+          <ul>
+            <li><strong>License:</strong> <a href="https://github.com/retrobyte01/Euthopiar-desktop/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · Full notices in <a href="https://github.com/retrobyte01/Euthopiar-desktop/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE.md</a></li>
+            <li><strong>Upstream Inspiration:</strong> <a href="https://github.com/TheARCreactorGUY/Euthopiar" target="_blank" rel="noopener">TheARCreactorGUY/Euthopiar</a></li>
+            <li><strong>Desktop Template:</strong> David Heinemeier Hansson (MIT)</li>
+            <li><strong>Runtime &amp; Frameworks:</strong> Qt 6 (LGPLv3/GPLv3), VLC (GPLv2+, external), Node.js (MIT, external), yt-dlp (Unlicense, external)</li>
+            <li><em>This product uses the TMDB API but is not endorsed or certified by TMDB.</em></li>
+          </ul>
+          <p class="disclaimer">
+            Euthopiar Desktop does not host, store, upload, or distribute any copyrighted media or third-party provider scripts. Users are responsible for complying with applicable laws in their jurisdiction. Not affiliated with or endorsed by any third-party brand or service provider.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Euthopiar Desktop · Released under the MIT License ·
+      <a href="https://github.com/retrobyte01/Euthopiar-desktop" target="_blank" rel="noopener">Source</a> ·
+      <a href="https://github.com/retrobyte01/Euthopiar-desktop/releases" target="_blank" rel="noopener">Releases</a> ·
+      <a href="https://github.com/retrobyte01/Euthopiar-desktop/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE</a>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <img id="lightbox-img" src="" alt="Expanded screenshot" />
+  </div>
+
+  <script>
+    const shots = [
+      { src: "assets/screenshots/home.jpg", caption: "Home — Hero spotlight carousel & Continue Watching" },
+      { src: "assets/screenshots/top10.jpg", caption: "Top 10 & Trending Today — Regional rankings & poster grid" },
+      { src: "assets/screenshots/search.jpg", caption: "Search — Trending list & fast TMDB/fallback search" },
+      { src: "assets/screenshots/discover.jpg", caption: "Discover — Genre, type, and sort filtering" },
+      { src: "assets/screenshots/library.jpg", caption: "Library — Watchlist, Favorites, Completed, History & Playlists" },
+      { src: "assets/screenshots/settings.jpg", caption: "Settings — Liquid Glass, Terracotta Hearth, VLC Ready & Local Backup" }
+    ];
+
+    const mainImg = document.getElementById("gallery-main");
+    const capText = document.getElementById("gallery-caption-text");
+    function setShot(idx) {
+      const s = shots[idx];
+      if (!s) return;
+      mainImg.src = s.src;
+      mainImg.alt = s.caption;
+      capText.textContent = s.caption;
+      document.querySelectorAll("[data-shot]").forEach((el) => {
+        el.classList.toggle("active", Number(el.dataset.shot) === idx);
+      });
+    }
+    document.querySelectorAll("[data-shot]").forEach((el) => {
+      el.addEventListener("click", () => setShot(Number(el.dataset.shot)));
+    });
+
+    document.querySelectorAll("[data-install]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.install;
+        document.querySelectorAll("[data-install]").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("active", p.dataset.panel === key));
+      });
+    });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pre = btn.previousElementSibling;
+        try {
+          await navigator.clipboard.writeText(pre.innerText.trim());
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = "Copy"), 1500);
+        } catch {
+          btn.textContent = "Error";
+          setTimeout(() => (btn.textContent = "Copy"), 1500);
+        }
+      });
+    });
+
+    const lb = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lightbox-img");
+    document.querySelectorAll("[data-lightbox]").forEach((img) => {
+      img.addEventListener("click", () => {
+        lbImg.src = img.src;
+        lb.classList.add("open");
+        lb.setAttribute("aria-hidden", "false");
+      });
+    });
+    lb.addEventListener("click", () => {
+      lb.classList.remove("open");
+      lb.setAttribute("aria-hidden", "true");
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        lb.classList.remove("open");
+        lb.setAttribute("aria-hidden", "true");
+      }
+    });
+
+    // Hydrate latest release version & asset links dynamically from GitHub API
+    fetch("https://api.github.com/repos/retrobyte01/Euthopiar-desktop/releases/latest")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rel) => {
+        if (!rel || !rel.tag_name) return;
+        const ver = rel.tag_name.replace(/^desktop-v/, "");
+        document.getElementById("version-text").textContent = "Latest Release · " + rel.tag_name;
+        document.getElementById("version-pill").href = rel.html_url;
+        const assets = rel.assets || [];
+        const find = (re) => assets.find((a) => re.test(a.name));
+        const pkg = find(/euthopiar-desktop-[\d].*\.pkg\.tar\.zst$/);
+        const tar = find(/euthopiar-linux-release-x86_64\.tar\.gz$/);
+        const win = find(/euthopiar-windows-release-x86_64\.zip$/);
+        if (pkg) {
+          document.getElementById("dl-pkg").href = pkg.browser_download_url;
+          document.getElementById("cmd-arch").textContent =
+            "curl -LO " + pkg.browser_download_url + "\nsudo pacman -U " + pkg.name;
+        }
+        if (tar) {
+          document.getElementById("dl-tar").href = tar.browser_download_url;
+          document.getElementById("cmd-tar").textContent =
+            "curl -LO " + tar.browser_download_url + "\nmkdir -p euthopiar-pkg && tar -xzf " + tar.name + " -C euthopiar-pkg\n./euthopiar-pkg/install.sh";
+        }
+        if (win) document.getElementById("dl-win").href = win.browser_download_url;
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
