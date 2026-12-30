@@ -25,13 +25,13 @@ sudo pacman -S --needed qt6-base qt6-declarative qt6-svg qt6-wayland vlc vlc-plu
 
 ### Option 1: Arch Package (`.pkg.tar.zst`)
 ```bash
-curl -LO https://github.com/retrobyte01/Euthopiar-linux/releases/download/desktop-v1.1.0/euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst
+curl -LO https://github.com/retrobyte01/Euthopiar-desktop/releases/download/desktop-v1.1.0/euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst
 sudo pacman -U euthopiar-desktop-1.1.0-1-x86_64.pkg.tar.zst
 ```
 
 ### Option 2: User-Local Tarball (`~/.local`)
 ```bash
-curl -LO https://github.com/retrobyte01/Euthopiar-linux/releases/download/desktop-v1.1.0/euthopiar-linux-release-x86_64.tar.gz
+curl -LO https://github.com/retrobyte01/Euthopiar-desktop/releases/download/desktop-v1.1.0/euthopiar-linux-release-x86_64.tar.gz
 mkdir -p euthopiar-pkg && tar -xzf euthopiar-linux-release-x86_64.tar.gz -C euthopiar-pkg
 ./euthopiar-pkg/install.sh
 ```
