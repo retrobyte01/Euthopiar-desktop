@@ -1,611 +1,583 @@
 /*
- * LiquidDrag — Zero-dependency WebGL liquid-glass drag carousel.
- * Mirrors the API/feel of a liquid drag showcase (distortion, RGB dispersion,
- * specular glass sheen, pointer drag, inertia snap, keyboard arrows, looping).
- * Automatically sleeps rAF when idle to keep CPU/GPU usage near zero.
+ * LiquidDrag — Vanilla WebGL2 port of the React Bits <LiquidDrag /> component.
+ * Preserves the exact GLSL #version 300 es shader, title-behind-image layout,
+ * spring drag physics, flick momentum, RGB dispersion, and ridge shine.
  */
 (function (global) {
-  "use strict";
+  'use strict';
 
-  const VERT_SRC = `
-    attribute vec2 aPos;
-    varying vec2 vUv;
-    void main() {
-      vUv = aPos * 0.5 + 0.5;
-      gl_Position = vec4(aPos, 0.0, 1.0);
-    }
-  `;
+  const vertex = `#version 300 es
+out vec2 uv;
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  uv = vec2(p.x, 1.0 - p.y);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
 
-  const FRAG_SRC = `
-    precision highp float;
-    varying vec2 vUv;
+  const fragment = `#version 300 es
+precision highp float;
+in vec2 uv;
+out vec4 fragColor;
+uniform sampler2D titleA, titleB, imageA, imageB;
+uniform vec3 bgA, bgB;
+uniform vec2 sizes;
+uniform bool rotateImages;
+uniform vec3 layoutA, layoutB;
+uniform vec3 effects;
+uniform float aspect, progress, velocity, pointerY;
 
-    uniform sampler2D uTexA;
-    uniform sampler2D uTexB;
-    uniform vec2 uRes;
-    uniform vec2 uSizeA;
-    uniform vec2 uSizeB;
-    uniform vec3 uBgA;
-    uniform vec3 uBgB;
-    uniform float uProgress;
-    uniform float uDir;
-    uniform float uVelocity;
-    uniform float uDistortion;
-    uniform float uDispersion;
-    uniform float uShine;
-    uniform float uImageSize;
-    uniform float uRotate;
-    uniform float uTime;
-    uniform vec2 uPointer;
-    uniform float uPointerActive;
+float bell(float x) { return exp(-x * x); }
 
-    vec2 fitUv(vec2 uv, vec2 res, vec2 imgSize, float scale, float rot) {
-      vec2 p = (uv - 0.5) * res;
-      if (abs(rot) > 0.0001) {
-        float c = cos(rot), s = sin(rot);
-        p = mat2(c, -s, s, c) * p;
-      }
-      float resAspect = res.x / max(res.y, 1.0);
-      float imgAspect = imgSize.x / max(imgSize.y, 1.0);
-      vec2 box;
-      if (imgAspect > resAspect) {
-        box = vec2(res.x * scale, (res.x * scale) / max(imgAspect, 0.001));
-      } else {
-        box = vec2(res.y * scale * imgAspect, res.y * scale);
-      }
-      return p / max(box, vec2(1.0)) + 0.5;
-    }
+vec3 layer(sampler2D tex, vec2 p, float split, vec3 base) {
+  vec2 dx = dFdx(p), dy = dFdy(p);
+  vec4 c = textureGrad(tex, p, dx, dy);
+  if (split < 0.00005) return c.rgb + base * (1.0 - c.a);
+  vec4 r = textureGrad(tex, p - vec2(split, 0.0), dx, dy);
+  vec4 b = textureGrad(tex, p + vec2(split, 0.0), dx, dy);
+  return vec3(r.r, c.g, b.b) + base * (1.0 - vec3(r.a, c.a, b.a));
+}
 
-    float roundedMask(vec2 uv, vec2 sizePx, float radiusPx) {
-      vec2 p = (uv - 0.5) * sizePx;
-      vec2 q = abs(p) - (sizePx * 0.5 - radiusPx);
-      float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radiusPx;
-      return 1.0 - smoothstep(-1.0, 1.2, d);
-    }
+vec3 slide(vec2 p, float offset, vec3 bg, sampler2D title, sampler2D product, vec3 metrics, float split) {
+  float scale = min(1.0, aspect / 1.9);
+  float unit = min(1.0, aspect * 0.8);
+  vec2 light = (p - vec2(0.5 - offset * 0.2, 0.30)) * vec2(aspect, 1.0);
+  vec3 color = bg + 0.094 * exp(-2.55 * dot(light, light));
 
-    vec4 sampleCard(sampler2D tex, vec2 uv, vec2 imgSize, float scale, float rot, vec3 bg, float shiftCh) {
-      vec2 cuv = fitUv(uv, uRes, imgSize, scale, rot);
-      vec2 uvR = cuv + vec2(shiftCh, 0.0);
-      vec2 uvG = cuv;
-      vec2 uvB = cuv - vec2(shiftCh, 0.0);
+  vec2 t = (p - vec2(0.5 - offset * 0.2422, 0.205 + 0.05 * (1.0 - scale) + 0.084 * abs(offset))) * vec2(aspect, 1.0);
+  t.y += 0.07 * offset * t.x;
+  float textWidth = min(0.26 * scale * metrics.x, 0.82 * aspect) * sizes.x;
+  vec2 q = t / max(0.001, textWidth) * vec2(1.0, metrics.y) + 0.5;
+  color = layer(title, q, split / max(0.001, textWidth), color);
 
-      vec2 cardPx = vec2(min(uRes.x * scale, uRes.y * scale * (imgSize.x / max(imgSize.y, 1.0))));
-      float imgAspect = imgSize.x / max(imgSize.y, 1.0);
-      cardPx.y = cardPx.x / max(imgAspect, 0.001);
-      float mask = roundedMask(cuv, cardPx, 18.0);
-
-      vec3 col = vec3(
-        texture2D(tex, clamp(uvR, 0.0, 1.0)).r,
-        texture2D(tex, clamp(uvG, 0.0, 1.0)).g,
-        texture2D(tex, clamp(uvB, 0.0, 1.0)).b
-      );
-      return vec4(mix(bg, col, mask), mask);
-    }
-
-    void main() {
-      vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-      float p = clamp(uProgress, 0.0, 1.0);
-      float energy = sin(p * 3.14159265);
-      float velMag = clamp(abs(uVelocity), 0.0, 1.5);
-      float warpAmt = (energy * 0.85 + velMag * 0.55) * uDistortion;
-
-      // Subtle pointer-centered liquid lens ripple when hovering/dragging
-      vec2 toPtr = uv - uPointer;
-      float aspect = uRes.x / max(uRes.y, 1.0);
-      vec2 ptrScaled = vec2(toPtr.x * aspect, toPtr.y);
-      float ptrDist = length(ptrScaled);
-      float lens = exp(-ptrDist * ptrDist * 8.0) * uPointerActive * (0.012 + velMag * 0.025) * uDistortion;
-      vec2 lensOffset = normalize(toPtr + vec2(0.0001)) * lens * -1.0;
-
-      // Flowing wave distortion along slide drag direction
-      float wave = sin(uv.y * 8.0 + uTime * 2.4 + p * 6.28318 * uDir) * 0.014 * warpAmt;
-      float curve = (0.5 - abs(uv.y - 0.5)) * 2.0;
-      float stretch = curve * curve * 0.055 * warpAmt * sign(uDir == 0.0 ? 1.0 : uDir);
-
-      // Liquid glass seam separating outgoing & incoming slides
-      float easedP = p * p * (3.0 - 2.0 * p);
-      vec2 baseUv = uv + lensOffset;
-      vec2 uvA = vec2(baseUv.x + easedP * uDir * 0.92 + wave + stretch, baseUv.y + wave * 0.35);
-      vec2 uvB = vec2(baseUv.x - (1.0 - easedP) * uDir * 0.92 + wave - stretch, baseUv.y - wave * 0.35);
-
-      float rotA = uRotate * (-easedP * uDir * 0.06);
-      float rotB = uRotate * ((1.0 - easedP) * uDir * 0.06);
-
-      float caShift = (0.0045 * warpAmt + lens * 0.65) * uDispersion;
-
-      vec3 bg = mix(uBgA, uBgB, easedP);
-      // Warm ambient terracotta halo matching the app backdrop
-      float halo = exp(-length((uv - vec2(0.5, 0.45)) * vec2(1.2, 1.5)) * 2.1);
-      vec3 glowBg = bg + vec3(0.075, 0.032, 0.018) * halo;
-
-      vec4 sampleA = sampleCard(uTexA, uvA, uSizeA, uImageSize * (1.0 - 0.04 * easedP), rotA, glowBg, caShift);
-      vec4 sampleB = sampleCard(uTexB, uvB, uSizeB, uImageSize * (0.96 + 0.04 * easedP), rotB, glowBg, caShift);
-
-      // Soft liquid cross-dissolve driven by horizontal slide position (zero bleed at p=0/p=1)
-      float band = 0.01 + 0.18 * energy;
-      float split = (uDir >= 0.0) ? mix(1.0 + band, -band, easedP) : mix(-band, 1.0 + band, easedP);
-      float edgeWave = sin(uv.y * 7.0 + uTime * 2.0) * 0.035 * warpAmt;
-      float mixFactor = smoothstep(split - band, split + band, uv.x + edgeWave);
-      if (uDir < 0.0) {
-        mixFactor = 1.0 - mixFactor;
-      }
-
-      vec3 outCol = mix(sampleA.rgb, sampleB.rgb, mixFactor);
-
-      // Specular glass shine sweeping across the viewport during drag/transition
-      float sweepPos = mix(-0.3, 1.3, easedP);
-      float diag = (uv.x * 0.78 + uv.y * 0.22);
-      float sheen = exp(-pow((diag - sweepPos) * 5.2, 2.0)) * energy * 0.22 * uShine;
-      float ptrSheen = exp(-ptrDist * ptrDist * 14.0) * uPointerActive * 0.11 * uShine;
-      outCol += vec3(1.0, 0.94, 0.89) * (sheen + ptrSheen);
-
-      // Subtle warm edge refraction rim along top/bottom
-      float rim = smoothstep(0.025, 0.0, uv.y) * 0.08 + smoothstep(0.975, 1.0, uv.y) * 0.05;
-      outCol += vec3(0.95, 0.72, 0.60) * rim * uShine;
-
-      gl_FragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
-    }
-  `;
-
-  function hexToRgb(hex) {
-    const clean = (hex || "#191918").replace("#", "").trim();
-    const full = clean.length === 3
-      ? clean.split("").map((c) => c + c).join("")
-      : clean.padEnd(6, "0").slice(0, 6);
-    const n = parseInt(full, 16);
-    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  vec2 i = (p - vec2(0.5 - offset * 0.26, 0.59 + 0.02 * (1.0 - scale))) * vec2(aspect, 1.0);
+  if (rotateImages) {
+    float a = offset * 0.52;
+    i = mat2(cos(a), -0.74 * sin(a), 1.35 * sin(a), cos(a)) * i;
   }
+  float side = max(0.001, 1.094 * unit * sizes.y * metrics.z);
+  return layer(product, i / side + 0.5, split / side, color);
+}
 
-  function compileShader(gl, type, src) {
-    const sh = gl.createShader(type);
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      console.warn("LiquidDrag shader error:", gl.getShaderInfoLog(sh));
-      gl.deleteShader(sh);
+void main() {
+  float amount = smoothstep(0.0, 0.18, min(progress, 1.0 - progress));
+  float speed = clamp(velocity, -3.0, 3.0);
+  float y = uv.y - pointerY;
+  float bow = bell(y * 3.45);
+  float curl = cos(uv.y * 6.28 - 0.45) * 0.017;
+  float edge = 1.125 - 1.25 * progress + amount * (curl + 0.035 * speed - 0.185 * tanh(speed * 0.62) * bow);
+  float d = uv.x - edge;
+  float w = 1.0 + 0.08 * sin(uv.y * 5.4 - progress * 4.0) - 0.16 * bow;
+  float x = d / w;
+  float lens = bell(x * (14.0 + 2.0 * bow));
+  float band = bell(x * 6.2);
+  vec2 p = uv;
+  p.x += (x * 1.22 * lens - 0.004 * sin(x * 48.0) * band + 0.012 * speed * band) * amount * effects.x;
+  p.y += (y * 0.023 * lens + 0.013 * sin(uv.y * 7.5 + x * 21.0) * band) * amount * effects.x;
+  float split = (0.006 * lens + 0.0018 * band) * effects.y * amount;
+  float mixEdge = smoothstep(-0.014, 0.014, d);
+  vec3 color;
+  if (mixEdge < 1.0) color = slide(p, progress, bgA, titleA, imageA, layoutA, split);
+  if (mixEdge > 0.0) {
+    vec3 other = slide(p, progress - 1.0, bgB, titleB, imageB, layoutB, split);
+    color = mixEdge == 1.0 ? other : mix(color, other, mixEdge);
+  }
+  float ridge = x + 0.023 * cos(uv.y * 6.28) + 0.008 + 0.008 * sin(uv.y * 14.0);
+  float glint = smoothstep(-1.25, 1.25, speed);
+  float gleam = 0.19 * bell(ridge * 63.0) + 0.095 * bell(ridge * 34.0);
+  gleam += mix(0.23, 0.035, glint) * bell((ridge + 0.083) * 90.0);
+  gleam += mix(0.052, 0.223, glint) * bell((ridge - 0.134) * 92.0);
+  gleam += 0.075 * bell((ridge - 0.207) * 52.0) + 0.061 * bell((ridge + 0.174) * 44.0);
+  color += amount * effects.z * (gleam * (1.0 - color * 0.62) + 0.13 * band * (0.53 - color));
+  fragColor = vec4(color, 1.0);
+}`;
+
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+  function makeProgram(gl) {
+    const program = gl.createProgram();
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment]
+    ]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
       return null;
     }
-    return sh;
+    gl.useProgram(program);
+    return program;
+  }
+
+  function createRenderer(canvas, items, refresh) {
+    const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+    if (!context) return null;
+    const gl = context;
+    const program = makeProgram(gl);
+    if (!program) return null;
+
+    const uniforms = {};
+    for (const key of [
+      'aspect', 'progress', 'velocity', 'pointerY',
+      'bgA', 'bgB', 'layoutA', 'layoutB',
+      'sizes', 'rotateImages', 'effects'
+    ]) {
+      uniforms[key] = gl.getUniformLocation(program, key);
+    }
+    ['titleA', 'imageA', 'titleB', 'imageB'].forEach((name, i) =>
+      gl.uniform1i(gl.getUniformLocation(program, name), i)
+    );
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+
+    const buffer = document.createElement('canvas');
+    const ctx = buffer.getContext('2d');
+    const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    swatch.canvas.width = swatch.canvas.height = 1;
+    const cache = new Map();
+    let lastFont = '';
+
+    function upload(texture) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buffer);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+
+    function paintTitle(index, entry) {
+      const { title, color, background } = items[index];
+      const mark = title.endsWith('™');
+      const text = mark ? title.slice(0, -1) : title;
+      buffer.width = Math.round(clamp(canvas.width * 1.5, 960, 1536));
+      buffer.height = Math.round(buffer.width / 3);
+      swatch.fillStyle = background || '#22211f';
+      swatch.fillRect(0, 0, 1, 1);
+      entry.bg = Array.from(swatch.getImageData(0, 0, 1, 1).data.slice(0, 3), v => v / 255);
+      ctx.font = lastFont;
+      ctx.letterSpacing = '-8px';
+      const width = ctx.measureText(text).width;
+      const fullWidth = Math.max(730, width + (mark ? 132 : 48));
+      const h = ctx.measureText('H').actualBoundingBoxAscent;
+      const scale = buffer.width / fullWidth;
+      ctx.translate(buffer.width / 2, buffer.height / 2);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = color || '#efebe2';
+      ctx.fillText(text, -(width + 8) / 2, h / 2);
+      if (mark) {
+        ctx.font = 'bold 46px Arial, sans-serif';
+        ctx.letterSpacing = '0px';
+        ctx.fillText('™', width / 2 + 4, -h / 2 + 32);
+      }
+      entry.metrics = [fullWidth / 200, buffer.width / buffer.height, items[index].imageScale ?? 1];
+      upload(entry.title);
+    }
+
+    function load(index) {
+      const cached = cache.get(index);
+      if (cached) return cached;
+      const image = new Image();
+      const entry = {
+        title: gl.createTexture(),
+        product: gl.createTexture(),
+        image,
+        bg: [],
+        metrics: [],
+        ready: false
+      };
+      cache.set(index, entry);
+      paintTitle(index, entry);
+      if (/^https?:\/\//i.test(items[index].image) && !items[index].image.startsWith(location.origin)) {
+        image.crossOrigin = 'anonymous';
+      }
+      image.decoding = 'async';
+      image.onload = () => {
+        const side = Math.round(clamp(canvas.width * 1.25, 768, 1280));
+        buffer.width = buffer.height = side;
+        const scale = (0.8 * side) / Math.max(image.naturalWidth, image.naturalHeight * 1.5);
+        const w = image.naturalWidth * scale;
+        const h = image.naturalHeight * scale;
+        ctx.shadowColor = 'rgba(0,0,0,0.34)';
+        ctx.shadowBlur = side * 0.045;
+        ctx.shadowOffsetY = side * 0.024;
+        ctx.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
+        ctx.shadowBlur = side * 0.012;
+        ctx.shadowOffsetY = side * 0.013;
+        ctx.shadowColor = 'rgba(0,0,0,0.22)';
+        ctx.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
+        upload(entry.product);
+        entry.ready = true;
+        refresh();
+      };
+      image.src = items[index].image;
+      return entry;
+    }
+
+    function remove(entry, index) {
+      entry.image.onload = null;
+      gl.deleteTexture(entry.title);
+      gl.deleteTexture(entry.product);
+      cache.delete(index);
+    }
+
+    function bind(entry, start) {
+      gl.activeTexture(gl.TEXTURE0 + start);
+      gl.bindTexture(gl.TEXTURE_2D, entry.title);
+      gl.activeTexture(gl.TEXTURE0 + start + 1);
+      gl.bindTexture(gl.TEXTURE_2D, entry.product);
+    }
+
+    return {
+      resetFont() {
+        lastFont = '';
+      },
+      draw(position, speed, y, options, at) {
+        const { distortion, dispersion, shine, titleSize, imageSize, fontFamily, fontWeight } = options;
+        const font = `${fontWeight} 200px ${fontFamily}`;
+        if (lastFont !== font) {
+          lastFont = font;
+          cache.forEach((entry, index) => paintTitle(index, entry));
+        }
+        const base = Math.floor(position);
+        const progress = position - base;
+        const current = at(base);
+        const next = at(base + 1);
+        const prev = at(base - 1);
+        const a = load(current);
+        const b = progress ? load(next) : a;
+        if (!progress) {
+          if (a.ready) {
+            load(next);
+            load(prev);
+          }
+          cache.forEach((entry, index) => {
+            if (index !== current && index !== next && index !== prev) remove(entry, index);
+          });
+        }
+        if (!a.ready || !b.ready) return false;
+        bind(a, 0);
+        bind(b, 2);
+        gl.uniform3fv(uniforms.bgA, a.bg);
+        gl.uniform3fv(uniforms.bgB, b.bg);
+        gl.uniform3fv(uniforms.layoutA, a.metrics);
+        gl.uniform3fv(uniforms.layoutB, b.metrics);
+        gl.uniform2f(uniforms.sizes, titleSize, imageSize);
+        gl.uniform1i(uniforms.rotateImages, options.rotateImages ? 1 : 0);
+        gl.uniform3f(uniforms.effects, distortion, dispersion, shine);
+        gl.uniform1f(uniforms.aspect, canvas.width / canvas.height);
+        gl.uniform1f(uniforms.progress, progress);
+        gl.uniform1f(uniforms.velocity, speed);
+        gl.uniform1f(uniforms.pointerY, y);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        return true;
+      },
+      dispose() {
+        cache.forEach(remove);
+        gl.deleteProgram(program);
+      }
+    };
   }
 
   function LiquidDrag(container, options) {
-    this.el = typeof container === "string" ? document.querySelector(container) : container;
-    this.opts = Object.assign({
+    const host = typeof container === 'string' ? document.querySelector(container) : container;
+    if (!host) return null;
+
+    const opts = Object.assign({
       items: [],
       initialIndex: 0,
+      draggable: true,
+      rotateImages: false,
+      keyboard: true,
+      showArrows: true,
+      loop: true,
       duration: 0.85,
       dragSensitivity: 1,
       distortion: 1,
       dispersion: 1,
       shine: 1,
       titleSize: 1,
-      imageSize: 0.94,
-      rotateImages: false,
-      fontFamily: "Inter, Helvetica Neue, Arial, sans-serif",
-      fontWeight: 600,
+      imageSize: 1,
+      fontFamily: 'Helvetica Neue, Arial, sans-serif',
+      fontWeight: 500,
       maxDpr: 2,
-      draggable: true,
-      keyboard: true,
-      showArrows: true,
-      loop: true,
-      onChange: null,
-      onSelect: null
+      onIndexChange: null,
+      ariaLabel: 'Screenshot carousel',
+      className: ''
     }, options || {});
 
-    this.items = this.opts.items;
-    this.count = this.items.length;
-    this.index = Math.max(0, Math.min(this.count - 1, this.opts.initialIndex || 0));
-    this.targetIndex = this.index;
-    this.progress = 0;
-    this.dir = 1;
-    this.velocity = 0;
-    this.animating = false;
-    this.animStart = 0;
-    this.animFrom = 0;
-    this.animTo = 0;
-    this.rafId = null;
-    this.lastTime = 0;
+    const items = opts.items;
+    const count = items.length;
+    if (!count) return null;
 
-    this.pointerX = 0.5;
-    this.pointerY = 0.5;
-    this.pointerActive = 0;
-    this.pointerTarget = 0;
-    this.dragging = false;
-    this.dragStartX = 0;
-    this.dragLastX = 0;
-    this.dragLastT = 0;
-    this.dragDelta = 0;
-    this.dragMoved = false;
+    const start = clamp(Math.round(opts.initialIndex), 0, Math.max(0, count - 1));
+    const canDrag = opts.draggable && count > 1;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const at = n => (opts.loop ? ((n % count) + count) % count : clamp(n, 0, count - 1));
 
-    this.textures = [];
-    this.sizes = [];
-    this.useWebGL = false;
+    let index = start;
+    let fallback = true;
+    let frame = 0;
+    let last = 0;
+    let selected = start;
+    let position = start;
+    let target = start;
+    let velocity = 0;
+    let pointerY = 0.5;
+    let drag = null;
+    let tween = null;
 
-    if (!this.el || this.count === 0) return;
-    this._buildDom();
-    this._initGL();
-    this._bindEvents();
-    this._emitChange();
-    this._scheduleFrame();
+    host.innerHTML = '';
+    host.className = `liquid-drag ${opts.className}`.trim();
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', opts.ariaLabel);
+    host.setAttribute('aria-roledescription', 'carousel');
+    if (opts.keyboard && count > 1) host.setAttribute('tabindex', '0');
+    host.style.touchAction = canDrag ? 'pan-y pinch-zoom' : 'auto';
+    if (canDrag) host.style.cursor = 'grab';
+    host.style.background = items[index].background || '#22211f';
+
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.className = 'liquid-drag__canvas';
+    canvas.style.visibility = 'hidden';
+    host.appendChild(canvas);
+
+    const fb = document.createElement('div');
+    fb.className = 'liquid-drag__fallback';
+    fb.setAttribute('aria-hidden', 'true');
+    const fbTitle = document.createElement('span');
+    fbTitle.style.fontFamily = opts.fontFamily;
+    fbTitle.style.fontWeight = String(opts.fontWeight);
+    const fbImg = document.createElement('img');
+    fbImg.alt = '';
+    fbImg.draggable = false;
+    fb.appendChild(fbTitle);
+    fb.appendChild(fbImg);
+    host.appendChild(fb);
+
+    const status = document.createElement('span');
+    status.className = 'liquid-drag__status';
+    status.setAttribute('aria-live', 'polite');
+    status.setAttribute('aria-atomic', 'true');
+    host.appendChild(status);
+
+    const arrows = [];
+    if (opts.showArrows && count > 1) {
+      [-1, 1].forEach(step => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `liquid-drag__arrow liquid-drag__${step < 0 ? 'prev' : 'next'}`;
+        btn.setAttribute('aria-label', step < 0 ? 'Previous slide' : 'Next slide');
+        btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="${step < 0 ? 'transform:rotate(180deg)' : ''}"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>`;
+        btn.addEventListener('click', () => go(step));
+        host.appendChild(btn);
+        arrows.push({ step, btn });
+      });
+    }
+
+    function syncUI() {
+      const item = items[index] || items[start];
+      host.style.background = item.background || '#22211f';
+      canvas.style.visibility = fallback ? 'hidden' : 'visible';
+      fb.style.display = fallback ? '' : 'none';
+      fbTitle.textContent = item.title;
+      fbTitle.style.color = item.color || '#efebe2';
+      fbTitle.style.fontSize = `min(${opts.titleSize * 13.6}cqw, ${opts.titleSize * 26}cqh)`;
+      fbImg.src = item.image;
+      fbImg.style.transform = `translate(-50%, -50%) scale(${opts.imageSize * (item.imageScale ?? 1)})`;
+      status.textContent = `${index + 1} of ${count}. ${item.title} ${item.alt || ''}`;
+      arrows.forEach(({ step, btn }) => {
+        btn.disabled = !opts.loop && (index + step < 0 || index + step >= count);
+      });
+    }
+
+    function setFallback(val) {
+      if (fallback !== val) {
+        fallback = val;
+        syncUI();
+      }
+    }
+
+    function refresh() {
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+
+    let renderer = createRenderer(canvas, items, refresh);
+    syncUI();
+
+    function tick(now) {
+      frame = 0;
+      const dt = clamp((now - last) / 1000, 0.001, 0.05);
+      last = now;
+      const before = position;
+      if (drag && renderer && !motion.matches) {
+        const offset = position - target;
+        const decay = Math.exp(-20 * dt);
+        const travel = (velocity + 20 * offset) * dt;
+        position = target + (offset + travel) * decay;
+        velocity = (velocity - 20 * travel) * decay;
+        if (Math.abs(target - position) < 0.0001 && Math.abs(velocity) < 0.001) {
+          position = target;
+          velocity = 0;
+        }
+      } else if (tween) {
+        const t = !renderer || motion.matches || tween.length <= 0 ? 1 : clamp((now - tween.start) / tween.length, 0, 1);
+        let ease = t * t * (3 - 2 * t);
+        if (tween.momentum !== null) {
+          const slope = 1 - tween.momentum;
+          ease = (1 - (1 + 7 * t * slope) * Math.exp(-7 * t)) / (1 - (1 + 7 * slope) * Math.exp(-7));
+        }
+        position = tween.from + (tween.to - tween.from) * ease;
+        velocity += ((position - before) / dt - velocity) * (1 - Math.exp(-dt / 0.035));
+        if (t === 1) {
+          selected = position = target = at(tween.to);
+          tween = null;
+          velocity = 0;
+        }
+      }
+      const width = host.clientWidth;
+      const height = host.clientHeight;
+      if (width && height && renderer) {
+        const dpr = Math.min(window.devicePixelRatio || 1, Math.max(0.5, opts.maxDpr), Math.sqrt(2400000 / (width * height)));
+        const w = Math.round(width * dpr);
+        const h = Math.round(height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ready = renderer.draw(position, velocity, pointerY, opts, at);
+        if (!tween && !drag) setFallback(!ready);
+      } else if (!renderer) {
+        setFallback(true);
+      }
+      if (tween || (drag && renderer && !motion.matches && (position !== target || Math.abs(velocity) > 0.001))) {
+        refresh();
+      }
+    }
+
+    function animate(to, release) {
+      const lead = target - position;
+      target = opts.loop ? to : at(to);
+      const next = at(target);
+      const distance = Math.min(1, Math.abs(target - position));
+      const length = Math.max(0, opts.duration) * (release ? 800 : 1000 * Math.sqrt(distance));
+      tween = {
+        from: position,
+        to: target,
+        start: performance.now(),
+        length: position === target ? 0 : length,
+        momentum: release && distance > 0 ? clamp((1.38 * lead) / (target - position), 0, 1) : null
+      };
+      if (next !== selected) {
+        selected = next;
+        index = next;
+        syncUI();
+        if (typeof opts.onIndexChange === 'function') opts.onIndexChange(next);
+      }
+      refresh();
+    }
+
+    function go(step) {
+      if (count < 2 || drag) return;
+      pointerY = 0.5;
+      const next = (tween ? tween.to : selected) + step;
+      if (Math.abs(next - position) > 2 || (!opts.loop && at(next) !== next)) return;
+      animate(next, false);
+    }
+
+    function goTo(targetIdx) {
+      const wrapped = at(targetIdx);
+      if (count < 2 || drag || wrapped === selected) return;
+      const forward = (wrapped - selected + count) % count;
+      const backward = (selected - wrapped + count) % count;
+      const step = forward <= backward ? forward : -backward;
+      pointerY = 0.5;
+      animate((tween ? tween.to : selected) + step, false);
+    }
+
+    function down(e) {
+      if (!e.isPrimary || e.button !== 0 || !opts.draggable || count < 2 || e.target.closest('button')) return;
+      const bounds = host.getBoundingClientRect();
+      host.setPointerCapture(e.pointerId);
+      host.style.cursor = 'grabbing';
+      host.focus({ preventScroll: true });
+      drag = { id: e.pointerId, x: e.clientX, origin: position, time: e.timeStamp, speed: 0, bounds };
+      tween = null;
+      velocity = 0;
+      target = position;
+      pointerY = clamp((e.clientY - bounds.top) / bounds.height, 0, 1);
+    }
+
+    function move(e) {
+      if (!drag || drag.id !== e.pointerId) return;
+      const { bounds, origin, x } = drag;
+      const delta = ((x - e.clientX) * opts.dragSensitivity) / bounds.width;
+      const value = clamp(origin + delta, Math.ceil(origin) - 1, Math.floor(origin) + 1);
+      const next = opts.loop ? value : at(value);
+      const speed = ((next - target) * 1000) / Math.max(8, e.timeStamp - drag.time);
+      drag.speed = 0.4 * drag.speed + 0.6 * speed;
+      drag.time = e.timeStamp;
+      pointerY = clamp((e.clientY - bounds.top) / bounds.height, 0, 1);
+      target = next;
+      refresh();
+    }
+
+    function up(e) {
+      if (!drag || drag.id !== e.pointerId) return;
+      const { origin, speed, time } = drag;
+      const delta = target - origin;
+      const flick = e.timeStamp - time < 100 && Math.abs(speed) > 0.55 && Math.abs(delta) > 0.025;
+      const advance = e.type === 'pointerup' && (Math.abs(delta) > 0.15 || flick);
+      const to = advance ? (delta > 0 ? Math.floor(origin) + 1 : Math.ceil(origin) - 1) : Math.round(origin);
+      drag = null;
+      host.style.cursor = opts.draggable ? 'grab' : '';
+      animate(to, true);
+    }
+
+    host.addEventListener('keydown', e => {
+      if (!opts.keyboard || count < 2 || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        go(e.key === 'ArrowRight' ? 1 : -1);
+      }
+    });
+    host.addEventListener('pointerdown', down);
+    host.addEventListener('pointermove', move);
+    host.addEventListener('pointerup', up);
+    host.addEventListener('pointercancel', up);
+    host.addEventListener('lostpointercapture', up);
+    canvas.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      renderer?.dispose();
+      renderer = null;
+      setFallback(true);
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      renderer = createRenderer(canvas, items, refresh);
+      refresh();
+    });
+    document.fonts?.addEventListener('loadingdone', () => {
+      renderer?.resetFont();
+      refresh();
+    });
+
+    const observer = new ResizeObserver(refresh);
+    observer.observe(host);
+    refresh();
+
+    return {
+      go,
+      goTo,
+      getIndex: () => index,
+      refresh
+    };
   }
-
-  LiquidDrag.prototype._buildDom = function () {
-    this.el.classList.add("ld-stage");
-    this.el.setAttribute("tabindex", "0");
-    this.el.setAttribute("role", "region");
-    this.el.setAttribute("aria-label", "Liquid drag screenshot showcase");
-    this.el.innerHTML = "";
-
-    this.canvas = document.createElement("canvas");
-    this.canvas.className = "ld-canvas";
-    this.el.appendChild(this.canvas);
-
-    this.fallbackImg = document.createElement("img");
-    this.fallbackImg.className = "ld-fallback";
-    this.fallbackImg.alt = this.items[this.index].title || "";
-    this.fallbackImg.src = this.items[this.index].image;
-    this.fallbackImg.style.display = "none";
-    this.el.appendChild(this.fallbackImg);
-
-    this.captionBar = document.createElement("div");
-    this.captionBar.className = "ld-caption";
-    this.titleEl = document.createElement("span");
-    this.titleEl.className = "ld-title";
-    this.titleEl.style.fontFamily = this.opts.fontFamily;
-    this.titleEl.style.fontWeight = String(this.opts.fontWeight);
-    this.titleEl.style.fontSize = (0.98 * this.opts.titleSize) + "rem";
-    this.counterEl = document.createElement("span");
-    this.counterEl.className = "ld-counter";
-    this.captionBar.appendChild(this.titleEl);
-    this.captionBar.appendChild(this.counterEl);
-    this.el.appendChild(this.captionBar);
-
-    if (this.opts.showArrows && this.count > 1) {
-      this.prevBtn = document.createElement("button");
-      this.prevBtn.type = "button";
-      this.prevBtn.className = "ld-arrow ld-prev";
-      this.prevBtn.setAttribute("aria-label", "Previous screenshot");
-      this.prevBtn.textContent = "‹";
-      this.prevBtn.addEventListener("click", (e) => { e.stopPropagation(); this.prev(); });
-
-      this.nextBtn = document.createElement("button");
-      this.nextBtn.type = "button";
-      this.nextBtn.className = "ld-arrow ld-next";
-      this.nextBtn.setAttribute("aria-label", "Next screenshot");
-      this.nextBtn.textContent = "›";
-      this.nextBtn.addEventListener("click", (e) => { e.stopPropagation(); this.next(); });
-
-      this.el.appendChild(this.prevBtn);
-      this.el.appendChild(this.nextBtn);
-    }
-
-    this.hintEl = document.createElement("div");
-    this.hintEl.className = "ld-hint";
-    this.hintEl.textContent = "Drag or swipe · Click to enlarge";
-    this.el.appendChild(this.hintEl);
-  };
-
-  LiquidDrag.prototype._initGL = function () {
-    const gl = this.canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "default" })
-            || this.canvas.getContext("experimental-webgl");
-    if (!gl) {
-      this.useWebGL = false;
-      this.canvas.style.display = "none";
-      this.fallbackImg.style.display = "block";
-      return;
-    }
-    this.gl = gl;
-
-    const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
-    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-    if (!vs || !fs) {
-      this.useWebGL = false;
-      this.canvas.style.display = "none";
-      this.fallbackImg.style.display = "block";
-      return;
-    }
-
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      this.useWebGL = false;
-      this.canvas.style.display = "none";
-      this.fallbackImg.style.display = "block";
-      return;
-    }
-
-    this.program = prog;
-    gl.useProgram(prog);
-
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, "aPos");
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-
-    const names = [
-      "uTexA", "uTexB", "uRes", "uSizeA", "uSizeB", "uBgA", "uBgB",
-      "uProgress", "uDir", "uVelocity", "uDistortion", "uDispersion",
-      "uShine", "uImageSize", "uRotate", "uTime", "uPointer", "uPointerActive"
-    ];
-    this.u = {};
-    names.forEach((n) => (this.u[n] = gl.getUniformLocation(prog, n)));
-
-    // Seed 1x1 placeholder textures so rendering works immediately before images decode
-    this.items.forEach((item, idx) => {
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      const rgb = hexToRgb(item.background || "#191918").map((v) => Math.round(v * 255));
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([rgb[0], rgb[1], rgb[2], 255]));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      this.textures.push(tex);
-      this.sizes.push([16, 9]);
-
-      const img = new Image();
-      if (/^https?:\/\//i.test(item.image) && !item.image.startsWith(location.origin)) {
-        img.crossOrigin = "anonymous";
-      }
-      img.onload = () => {
-        if (!this.gl) return;
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        this.sizes[idx] = [img.naturalWidth || 16, img.naturalHeight || 9];
-        this._scheduleFrame();
-      };
-      img.src = item.image;
-    });
-
-    this.useWebGL = true;
-    this._resize();
-  };
-
-  LiquidDrag.prototype._resize = function () {
-    const rect = this.el.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    if (!this.useWebGL) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.opts.maxDpr || 2);
-    const w = Math.round(rect.width * dpr);
-    const h = Math.round(rect.height * dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-      this.gl.viewport(0, 0, w, h);
-    }
-    this._scheduleFrame();
-  };
-
-  LiquidDrag.prototype._wrap = function (i) {
-    if (this.opts.loop) {
-      return ((i % this.count) + this.count) % this.count;
-    }
-    return Math.max(0, Math.min(this.count - 1, i));
-  };
-
-  LiquidDrag.prototype._emitChange = function () {
-    const cur = this.items[this.index];
-    this.titleEl.textContent = cur.title || "";
-    this.counterEl.textContent = (this.index + 1) + " / " + this.count;
-    if (!this.useWebGL) {
-      this.fallbackImg.src = cur.image;
-      this.fallbackImg.alt = cur.title || "";
-    }
-    if (typeof this.opts.onChange === "function") {
-      this.opts.onChange(this.index, cur);
-    }
-  };
-
-  LiquidDrag.prototype.goTo = function (nextIdx) {
-    const target = this._wrap(nextIdx);
-    if (target === this.index && !this.dragging && !this.animating) return;
-    const forwardDist = (target - this.index + this.count) % this.count;
-    const backDist = (this.index - target + this.count) % this.count;
-    this.dir = forwardDist <= backDist ? 1 : -1;
-    this.targetIndex = target;
-    this.animating = true;
-    this.animStart = performance.now();
-    this.animFrom = 0;
-    this.animTo = 1;
-    this.velocity = this.dir * 0.9;
-    this._scheduleFrame();
-  };
-
-  LiquidDrag.prototype.next = function () {
-    if (!this.opts.loop && this.index >= this.count - 1) return;
-    this.dir = 1;
-    this.targetIndex = this._wrap(this.index + 1);
-    this.animating = true;
-    this.animStart = performance.now();
-    this.animFrom = this.progress;
-    this.animTo = 1;
-    this.velocity = 0.85;
-    this._scheduleFrame();
-  };
-
-  LiquidDrag.prototype.prev = function () {
-    if (!this.opts.loop && this.index <= 0) return;
-    this.dir = -1;
-    this.targetIndex = this._wrap(this.index - 1);
-    this.animating = true;
-    this.animStart = performance.now();
-    this.animFrom = this.progress;
-    this.animTo = 1;
-    this.velocity = -0.85;
-    this._scheduleFrame();
-  };
-
-  LiquidDrag.prototype._bindEvents = function () {
-    this._onResize = () => this._resize();
-    window.addEventListener("resize", this._onResize);
-
-    if (this.opts.keyboard) {
-      this.el.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowRight") { e.preventDefault(); this.next(); }
-        else if (e.key === "ArrowLeft") { e.preventDefault(); this.prev(); }
-      });
-    }
-
-    this.el.addEventListener("pointerenter", () => {
-      this.pointerTarget = 1;
-      this._scheduleFrame();
-    });
-    this.el.addEventListener("pointerleave", () => {
-      this.pointerTarget = 0;
-      this._scheduleFrame();
-    });
-    this.el.addEventListener("pointermove", (e) => {
-      const rect = this.el.getBoundingClientRect();
-      this.pointerX = (e.clientX - rect.left) / Math.max(rect.width, 1);
-      this.pointerY = (e.clientY - rect.top) / Math.max(rect.height, 1);
-      this.pointerTarget = 1;
-
-      if (this.dragging && this.opts.draggable) {
-        const now = performance.now();
-        const dx = e.clientX - this.dragStartX;
-        const dt = Math.max(8, now - this.dragLastT);
-        const stepDx = e.clientX - this.dragLastX;
-        this.dragLastX = e.clientX;
-        this.dragLastT = now;
-        this.dragDelta = dx;
-        if (Math.abs(dx) > 7) this.dragMoved = true;
-
-        const sens = (this.opts.dragSensitivity || 1) / Math.max(rect.width * 0.65, 220);
-        const norm = -dx * sens;
-        this.dir = norm >= 0 ? 1 : -1;
-        this.targetIndex = this._wrap(this.index + this.dir);
-        this.progress = Math.min(0.98, Math.abs(norm));
-        this.velocity = Math.max(-1.5, Math.min(1.5, (-stepDx / dt) * 1.4));
-      }
-      this._scheduleFrame();
-    });
-
-    if (this.opts.draggable) {
-      this.el.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button")) return;
-        this.dragging = true;
-        this.animating = false;
-        this.dragMoved = false;
-        this.dragStartX = e.clientX;
-        this.dragLastX = e.clientX;
-        this.dragLastT = performance.now();
-        this.dragDelta = 0;
-        this.progress = 0;
-        this.el.classList.add("is-dragging");
-        try { this.el.setPointerCapture(e.pointerId); } catch {}
-        this._scheduleFrame();
-      });
-
-      const endDrag = () => {
-        if (!this.dragging) return;
-        this.dragging = false;
-        this.el.classList.remove("is-dragging");
-
-        if (!this.dragMoved) {
-          if (typeof this.opts.onSelect === "function") {
-            this.opts.onSelect(this.index, this.items[this.index]);
-          }
-          this.progress = 0;
-          this._scheduleFrame();
-          return;
-        }
-
-        const commit = this.progress > 0.22 || Math.abs(this.velocity) > 0.45;
-        this.animating = true;
-        this.animStart = performance.now();
-        this.animFrom = this.progress;
-        this.animTo = commit ? 1 : 0;
-        this._scheduleFrame();
-      };
-
-      this.el.addEventListener("pointerup", endDrag);
-      this.el.addEventListener("pointercancel", endDrag);
-    }
-  };
-
-  LiquidDrag.prototype._scheduleFrame = function () {
-    if (this.rafId !== null) return;
-    this.rafId = requestAnimationFrame((t) => this._render(t));
-  };
-
-  LiquidDrag.prototype._render = function (now) {
-    this.rafId = null;
-    if (!this.lastTime) this.lastTime = now;
-    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
-    this.lastTime = now;
-
-    // Smooth pointer intensity fade
-    this.pointerActive += (this.pointerTarget - this.pointerActive) * Math.min(1, dt * 8);
-    if (!this.dragging) {
-      this.velocity *= Math.pow(0.08, dt);
-    }
-
-    if (this.animating) {
-      const durMs = Math.max(200, (this.opts.duration || 0.85) * 1000 * (this.animTo === 0 ? 0.55 : 0.82));
-      const t = Math.min(1, (now - this.animStart) / durMs);
-      const eased = 1 - Math.pow(1 - t, 3);
-      this.progress = this.animFrom + (this.animTo - this.animFrom) * eased;
-      if (t >= 1) {
-        this.animating = false;
-        if (this.animTo === 1) {
-          this.index = this.targetIndex;
-          this._emitChange();
-        }
-        this.progress = 0;
-        this.velocity = 0;
-      }
-    }
-
-    if (this.useWebGL) {
-      const gl = this.gl;
-      const itemA = this.items[this.index];
-      const itemB = this.items[this.targetIndex];
-      const bgA = hexToRgb(itemA.background || "#191918");
-      const bgB = hexToRgb(itemB.background || "#191918");
-
-      gl.useProgram(this.program);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.textures[this.index]);
-      gl.uniform1i(this.u.uTexA, 0);
-
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, this.textures[this.targetIndex]);
-      gl.uniform1i(this.u.uTexB, 1);
-
-      gl.uniform2f(this.u.uRes, this.canvas.width, this.canvas.height);
-      gl.uniform2f(this.u.uSizeA, this.sizes[this.index][0], this.sizes[this.index][1]);
-      gl.uniform2f(this.u.uSizeB, this.sizes[this.targetIndex][0], this.sizes[this.targetIndex][1]);
-      gl.uniform3f(this.u.uBgA, bgA[0], bgA[1], bgA[2]);
-      gl.uniform3f(this.u.uBgB, bgB[0], bgB[1], bgB[2]);
-      gl.uniform1f(this.u.uProgress, this.progress);
-      gl.uniform1f(this.u.uDir, this.dir);
-      gl.uniform1f(this.u.uVelocity, this.velocity);
-      gl.uniform1f(this.u.uDistortion, this.opts.distortion);
-      gl.uniform1f(this.u.uDispersion, this.opts.dispersion);
-      gl.uniform1f(this.u.uShine, this.opts.shine);
-      gl.uniform1f(this.u.uImageSize, this.opts.imageSize || 0.94);
-      gl.uniform1f(this.u.uRotate, this.opts.rotateImages ? 1.0 : 0.0);
-      gl.uniform1f(this.u.uTime, now * 0.001);
-      gl.uniform2f(this.u.uPointer, this.pointerX, this.pointerY);
-      gl.uniform1f(this.u.uPointerActive, this.pointerActive);
-
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
-
-    const keepRunning =
-      this.dragging ||
-      this.animating ||
-      Math.abs(this.velocity) > 0.01 ||
-      Math.abs(this.pointerTarget - this.pointerActive) > 0.01;
-    if (keepRunning) {
-      this._scheduleFrame();
-    }
-  };
 
   global.LiquidDrag = LiquidDrag;
 })(window);

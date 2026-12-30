@@ -7,6 +7,8 @@
   <meta name="description" content="Native C++17 + Qt 6 / QML desktop port of Euthopiar for Arch Linux and Windows with VLC playback, Liquid Glass UI, and local-only storage." />
   <meta name="theme-color" content="#191918" />
   <link rel="icon" type="image/svg+xml" href="assets/euthopiar.svg" />
+  <link rel="stylesheet" href="liquid-drag.css" />
+  <link rel="stylesheet" href="magic-bento.css" />
   <style>
     :root {
       --bg: #191918;
@@ -375,97 +377,23 @@
       border-color: var(--accent);
     }
 
-    /* LiquidDrag WebGL showcase stage */
-    .ld-stage {
-      position: relative;
-      width: 100%;
-      height: 520px;
-      border-radius: 16px;
+    .liquid-drag-wrap {
+      height: 500px;
+      border-radius: 14px;
       overflow: hidden;
-      cursor: grab;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: pan-y;
-      outline: none;
-      background: #1c1b1a;
     }
-    .ld-stage.is-dragging { cursor: grabbing; }
-    .ld-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-    .ld-fallback {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    .ld-caption {
-      position: absolute;
-      left: 16px;
-      right: 16px;
-      bottom: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      pointer-events: none;
-      padding: 8px 16px;
-      border-radius: 999px;
-      background: rgba(25, 25, 24, 0.72);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 250, 242, 0.16);
-      color: #efebe2;
-    }
-    .ld-counter {
-      font-size: 0.8rem;
-      font-weight: 700;
+    .open-full-btn {
+      background: none;
+      border: 0;
       color: var(--accent-warm);
-    }
-    .ld-arrow {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 250, 242, 0.24);
-      background: rgba(25, 25, 24, 0.62);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      color: #efebe2;
-      font-size: 1.7rem;
-      line-height: 1;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-    }
-    .ld-arrow:hover {
-      background: rgba(217, 119, 87, 0.86);
-      border-color: rgba(255, 250, 242, 0.5);
-      color: #191918;
-      transform: translateY(-50%) scale(1.06);
-    }
-    .ld-prev { left: 14px; }
-    .ld-next { right: 14px; }
-    .ld-hint {
-      position: absolute;
-      top: 14px;
-      right: 16px;
-      font-size: 0.75rem;
+      font-size: 0.86rem;
       font-weight: 600;
-      color: rgba(239, 235, 226, 0.78);
-      padding: 4px 11px;
-      border-radius: 999px;
-      background: rgba(25, 25, 24, 0.55);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 250, 242, 0.12);
-      pointer-events: none;
+      cursor: pointer;
+      padding: 0;
     }
+    .open-full-btn:hover { text-decoration: underline; }
     @media (max-width: 760px) {
-      .ld-stage { height: 300px; }
-      .ld-hint { display: none; }
+      .liquid-drag-wrap { height: 320px; }
     }
 
     /* Install panels */
@@ -629,11 +557,6 @@
 
   <main class="container">
     <section class="hero">
-      <a class="version-pill glass" id="version-pill" href="https://github.com/retrobyte01/Euthopiar-desktop/releases/latest" target="_blank" rel="noopener">
-        <span class="version-dot"></span>
-        <span id="version-text">Latest Release · desktop-v1.1.0</span>
-      </a>
-
       <h1>Movies, series &amp; anime<br />in <span>warm liquid glass.</span></h1>
       <p class="lead">
         Native <strong>C++17 + Qt 6 / QML</strong> desktop port of Euthopiar for
@@ -666,38 +589,7 @@
         Designed for instant startup, low idle CPU and RAM, and smooth native scrolling on both Linux and Windows.
       </p>
 
-      <div class="features-grid">
-        <article class="feature-card glass">
-          <div class="feature-icon">▶</div>
-          <h3>Native VLC Playback</h3>
-          <p>Launches VLC with header forwarding, percent-encoded English-first external subtitles, hardware decoding detection, and <code>oldrc</code> progress tracking.</p>
-        </article>
-        <article class="feature-card glass">
-          <div class="feature-icon">⌕</div>
-          <h3>Fast Search &amp; Fallback</h3>
-          <p>TMDB metadata search with automatic <code>catalog.nuvio.tv</code> fallback, stale-request cancellation, type/year filters, and genre discovery.</p>
-        </article>
-        <article class="feature-card glass">
-          <div class="feature-icon">✦</div>
-          <h3>Liquid Glass Theme</h3>
-          <p>Terracotta Hearth palette (<code>#191918</code> &amp; <code>#D97757</code>) with Liquid Glass, Frosted Glass, Warm Solid, and System Theme support.</p>
-        </article>
-        <article class="feature-card glass">
-          <div class="feature-icon">⚡</div>
-          <h3>Light on CPU &amp; RAM</h3>
-          <p>Downsampled on-demand backdrop blur (<code>384×240</code>), idle animations stopped when not loading, and bounded <code>sourceSize</code> image decoding.</p>
-        </article>
-        <article class="feature-card glass">
-          <div class="feature-icon">◫</div>
-          <h3>Local-Only Library</h3>
-          <p>Watchlist, Favorites, Completed, Continue Watching, History, and Playlists stored atomically as local JSON — with backup export &amp; import.</p>
-        </article>
-        <article class="feature-card glass">
-          <div class="feature-icon">⊞</div>
-          <h3>External Plugin Host</h3>
-          <p>Runs user-installed QuickJS-style provider scripts in parallel via Node.js. No third-party provider scripts are bundled in the app or repo.</p>
-        </article>
-      </div>
+      <div id="magic-bento-features"></div>
     </section>
 
     <section id="screenshots">
@@ -715,10 +607,12 @@
       </div>
 
       <div class="gallery-frame glass">
-        <div id="liquid-drag-showcase"></div>
+        <div class="liquid-drag-wrap">
+          <div id="liquid-drag-showcase"></div>
+        </div>
         <div class="gallery-caption">
           <span id="gallery-caption-text">Home — Hero spotlight carousel &amp; Continue Watching</span>
-          <span>Drag to bend like glass · ←/→ keys · Click to enlarge</span>
+          <button type="button" class="open-full-btn" id="open-full-shot">Open full size ↗</button>
         </div>
       </div>
 
@@ -839,18 +733,45 @@ cmake --install build --prefix ~/.local</pre>
   </div>
 
   <script src="liquid-drag.js"></script>
+  <script src="magic-bento.js"></script>
   <script>
+    // 1. MagicBento Features grid
+    new MagicBento("#magic-bento-features", {
+      columns: 4,
+      rowHeight: 200,
+      gap: 12,
+      radius: 20,
+      theme: "dark",
+      glowColor: "#D97757",
+      enableBorderGlow: true,
+      enableSpotlight: true,
+      spotlightRadius: 300,
+      clickEffect: true,
+      intro: true,
+      items: [
+        { label: "Performance", title: "Low CPU & RAM", description: "Downsampled on-demand blur and bounded image decoding.", visual: "cpu" },
+        { label: "Discovery", title: "Search & Fallback", description: "TMDB search with automatic catalog.nuvio.tv fallback.", visual: "search" },
+        { label: "Playback", title: "Native VLC Backend", description: "Header forwarding, percent-encoded UTF-8 subtitles, hardware decoding probe, and oldrc progress sync.", visual: "vlc", colSpan: 2, rowSpan: 2 },
+        { label: "Extensibility", title: "External Plugin Host", description: "Runs user-installed provider scripts in parallel via Node.js. Zero provider scripts bundled.", visual: "plugins", colSpan: 2, rowSpan: 2 },
+        { label: "Appearance", title: "Liquid Glass Theme", description: "Terracotta Hearth palette, System Theme, and 2× wheel scroll.", visual: "glass" },
+        { label: "Privacy", title: "Local-Only Storage", description: "Atomic JSON library with backup export & import. No login.", visual: "privacy" }
+      ]
+    });
+
+    // 2. LiquidDrag WebGL2 Screenshot Showcase
     const shots = [
-      { title: "Home", image: "assets/screenshots/home.jpg", background: "#1c1b19", color: "#efebe2", caption: "Home — Hero spotlight carousel & Continue Watching" },
-      { title: "Top 10", image: "assets/screenshots/top10.jpg", background: "#211d1a", color: "#efebe2", caption: "Top 10 & Trending Today — Regional rankings & poster grid" },
-      { title: "Search", image: "assets/screenshots/search.jpg", background: "#221e1b", color: "#efebe2", caption: "Search — Trending list & fast TMDB/fallback search" },
-      { title: "Discover", image: "assets/screenshots/discover.jpg", background: "#201c1a", color: "#efebe2", caption: "Discover — Genre, type, and sort filtering" },
-      { title: "Library", image: "assets/screenshots/library.jpg", background: "#1d1a18", color: "#efebe2", caption: "Library — Watchlist, Favorites, Completed, History & Playlists" },
-      { title: "Settings", image: "assets/screenshots/settings.jpg", background: "#1f1c19", color: "#efebe2", caption: "Settings — Liquid Glass, Terracotta Hearth, VLC Ready & Local Backup" }
+      { title: "Home", image: "assets/screenshots/home.jpg", background: "#231d19", color: "#efebe2", imageScale: 1.0, alt: "Hero spotlight carousel and Continue Watching", caption: "Home — Hero spotlight carousel & Continue Watching" },
+      { title: "Top 10", image: "assets/screenshots/top10.jpg", background: "#28201b", color: "#efebe2", imageScale: 1.0, alt: "Regional Top 10 rankings and Trending Today", caption: "Top 10 & Trending Today — Regional rankings & poster grid" },
+      { title: "Search", image: "assets/screenshots/search.jpg", background: "#211d1c", color: "#efebe2", imageScale: 1.0, alt: "Trending list and fast TMDB search", caption: "Search — Trending list & fast TMDB/fallback search" },
+      { title: "Discover", image: "assets/screenshots/discover.jpg", background: "#1f1d1b", color: "#efebe2", imageScale: 1.0, alt: "Genre, type, and sort filtering", caption: "Discover — Genre, type, and sort filtering" },
+      { title: "Library", image: "assets/screenshots/library.jpg", background: "#1c1b1a", color: "#efebe2", imageScale: 1.0, alt: "Watchlist, Favorites, History and Playlists", caption: "Library — Watchlist, Favorites, Completed, History & Playlists" },
+      { title: "Settings", image: "assets/screenshots/settings.jpg", background: "#241e1a", color: "#efebe2", imageScale: 1.0, alt: "Liquid Glass, Terracotta Hearth, VLC Ready and Local Backup", caption: "Settings — Liquid Glass, Terracotta Hearth, VLC Ready & Local Backup" }
     ];
 
+    let activeShotIdx = 0;
     const capText = document.getElementById("gallery-caption-text");
     function syncShotUI(idx) {
+      activeShotIdx = idx;
       const s = shots[idx];
       if (!s) return;
       capText.textContent = s.caption;
@@ -876,27 +797,70 @@ cmake --install build --prefix ~/.local</pre>
       dispersion: 1,
       shine: 1,
       titleSize: 1,
-      imageSize: 0.94,
+      imageSize: 1,
       rotateImages: false,
-      fontFamily: "Inter, Helvetica Neue, Arial, sans-serif",
-      fontWeight: 600,
+      fontFamily: "Helvetica Neue, Arial, sans-serif",
+      fontWeight: 500,
       maxDpr: 2,
       draggable: true,
       keyboard: true,
       showArrows: true,
       loop: true,
-      onChange: (idx) => syncShotUI(idx),
-      onSelect: (idx, item) => openLightbox(item.image)
+      ariaLabel: "Euthopiar Desktop screenshot carousel",
+      onIndexChange: (idx) => syncShotUI(idx)
+    });
+
+    document.getElementById("open-full-shot").addEventListener("click", () => {
+      openLightbox(shots[activeShotIdx].image);
     });
 
     document.querySelectorAll("[data-shot]").forEach((el) => {
       el.addEventListener("click", () => {
         const idx = Number(el.dataset.shot);
         syncShotUI(idx);
-        liquidDrag.goTo(idx);
+        liquidDrag?.goTo(idx);
       });
     });
 
+    // 3. Top Nav Dock active pill sync (fixes stuck "Features" highlight)
+    const navLinks = Array.from(document.querySelectorAll(".nav-dock a[href^='#']"));
+    const navSections = navLinks
+      .map((a) => ({ link: a, el: document.querySelector(a.getAttribute("href")) }))
+      .filter((s) => s.el);
+    let navLockUntil = 0;
+
+    function setActiveNav(id) {
+      navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
+    }
+
+    navLinks.forEach((link) => {
+      link.addEventListener("click", () => {
+        const id = link.getAttribute("href").slice(1);
+        setActiveNav(id);
+        navLockUntil = performance.now() + 750;
+      });
+    });
+
+    function updateNavFromScroll() {
+      if (performance.now() < navLockUntil) return;
+      const probe = window.scrollY + Math.min(260, window.innerHeight * 0.35);
+      let current = navSections[0]?.el.id;
+      for (const s of navSections) {
+        if (s.el.offsetTop <= probe) current = s.el.id;
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24) {
+        current = navSections[navSections.length - 1]?.el.id;
+      }
+      if (current) setActiveNav(current);
+    }
+    window.addEventListener("scroll", updateNavFromScroll, { passive: true });
+    window.addEventListener("hashchange", () => {
+      const id = location.hash.slice(1);
+      if (id) setActiveNav(id);
+    });
+    updateNavFromScroll();
+
+    // 4. Install tabs & copy buttons
     document.querySelectorAll("[data-install]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.install;
@@ -933,14 +897,11 @@ cmake --install build --prefix ~/.local</pre>
       }
     });
 
-    // Hydrate latest release version & asset links dynamically from GitHub API
+    // 5. Hydrate latest release download links dynamically from GitHub API
     fetch("https://api.github.com/repos/retrobyte01/Euthopiar-desktop/releases/latest")
       .then((r) => (r.ok ? r.json() : null))
       .then((rel) => {
         if (!rel || !rel.tag_name) return;
-        const ver = rel.tag_name.replace(/^desktop-v/, "");
-        document.getElementById("version-text").textContent = "Latest Release · " + rel.tag_name;
-        document.getElementById("version-pill").href = rel.html_url;
         const assets = rel.assets || [];
         const find = (re) => assets.find((a) => re.test(a.name));
         const pkg = find(/euthopiar-desktop-[\d].*\.pkg\.tar\.zst$/);
