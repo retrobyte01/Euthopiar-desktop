@@ -2,7 +2,7 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="GlassSurface.qml">GlassSurface.qml</file>
-        <file alias="ClaudeMascot.qml">ClaudeMascot.qml</file>
+        <file alias="HearthMascot.qml">HearthMascot.qml</file>
         <file alias="SmoothWheel.qml">SmoothWheel.qml</file>
         <file alias="MediaCard.qml">MediaCard.qml</file>
         <file alias="HomeView.qml">HomeView.qml</file>

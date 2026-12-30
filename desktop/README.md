@@ -10,7 +10,7 @@ Native **C++17 + Qt 6 / QML** desktop port of [Euthopiar](https://github.com/The
 
 ## Features
 - **Home & Top 10**: Full-bleed Hero carousel, live curated Euthopiar catalogs (`home_global.json`, `home_<region>.json`, `anime.json`, `topten.json`), Continue Watching row with progress bars, and category filter pills.
-- **Search & Discover**: Live TMDB multi-search (`db.wecollege.net/3`, or official TMDB API with your own key) and mood/genre/sort discovery.
+- **Search & Discover**: Live TMDB multi-search (upstream proxy with `catalog.nuvio.tv` search fallback, or official TMDB API with your own key) and mood/genre/sort discovery.
 - **Details, Cast & Episodes**: Full-bleed backdrops, transparent clear title logos, IMDb/TMDb ratings, Season selector with episode stills/overviews/progress, Cast & Crew, More Like This, and Trailer playback in `VLC` (via `yt-dlp`).
 - **Euthopiar QuickJS Plugins**: Directly downloads and runs the official [TheARCreactorGUY/Plugins](https://github.com/TheARCreactorGUY/Plugins) providers (and custom repos or local `.js` scripts) in parallel via the bundled Node.js host (`src/plugin_runner.mjs`), with quality/audio/HDR/codec parsing and deduplication.
 - **Native `VLC` Playback**: Forwards CDN `User-Agent` and `Referer` headers (respecting presigned storage and neutral-UA hosts), attaches external WebVTT/SRT subtitles via `:input-slave=`, resumes from saved position, and polls real-time playback progress over VLC's UNIX domain `oldrc` socket. Note: stock VLC 3.x CLI does not support arbitrary custom HTTP headers (such as `X-Api-Key`, `Origin`, or `Cookie`).
@@ -72,3 +72,8 @@ Windows builds are compiled and tested via **`.github/workflows/windows-desktop-
 
 ## First Launch
 Open **Settings (`S`)** → click **Sync Official Plugins** to install Euthopiar's streaming providers, then pick any movie, series, or anime and press **Play**.
+
+## Credits, License & Disclaimer
+Licensed under the **MIT License** ([`LICENSE`](LICENSE)). See [`NOTICE.md`](NOTICE.md) for full credits, third-party attributions (including TMDB, Qt 6, VLC, Node.js, yt-dlp, David Heinemeier Hansson, and TheARCreactorGUY/Euthopiar), and legal disclaimers.
+
+*This product uses the TMDB API but is not endorsed or certified by TMDB.* Euthopiar Desktop does not host, store, or bundle any copyrighted media or third-party streaming scripts.

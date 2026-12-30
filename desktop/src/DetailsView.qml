@@ -64,7 +64,7 @@ Item {
                     anchors.margins: 28
                     visible: backend.detailsLoading
                     spacing: 8
-                    ClaudeMascot {
+                    HearthMascot {
                         size: 28
                         bodyColor: colors.accent || "#D97757"
                         eyeColor: colors.bg || "#191918"
@@ -394,7 +394,7 @@ Item {
                                     radius: 8
                                     color: colors.surfaceHigh || "#34312D"
                                     clip: true
-                                    ClaudeMascot {
+                                    HearthMascot {
                                         anchors.centerIn: parent
                                         visible: epStill.status !== Image.Ready
                                         size: 30

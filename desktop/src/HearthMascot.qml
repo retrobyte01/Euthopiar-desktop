@@ -1,7 +1,6 @@
 import QtQuick
 
-// Cute Claude-inspired terracotta critter mascot used across navigation,
-// empty states, loading/thinking states, and account headers.
+// Terracotta critter mascot used across navigation, empty states, and loading states.
 Item {
     id: root
     property real size: 48
@@ -48,7 +47,7 @@ Item {
         height: parent.height
         y: root.bobOffset
 
-        // Tiny side arms (blocky Claude critter silhouette)
+        // Tiny side arms
         Rectangle {
             x: 2 * root.s
             y: 22 * root.s
@@ -129,7 +128,7 @@ Item {
             }
         }
 
-        // Four stubby legs like the iconic mascot
+        // Four stubby legs
         Repeater {
             model: [11, 18, 26, 33]
             delegate: Rectangle {

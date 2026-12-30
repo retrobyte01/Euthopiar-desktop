@@ -335,7 +335,7 @@ ApplicationWindow {
                 anchors.rightMargin: 36
                 spacing: 20
 
-                // Wordmark with animated Claude mascot
+                // Wordmark with animated mascot
                 Item {
                     Layout.preferredWidth: wordmarkRow.implicitWidth
                     Layout.preferredHeight: 36
@@ -343,7 +343,7 @@ ApplicationWindow {
                         id: wordmarkRow
                         anchors.centerIn: parent
                         spacing: 9
-                        ClaudeMascot {
+                        HearthMascot {
                             size: 28
                             bodyColor: colors.accent
                             eyeColor: colors.bg
@@ -519,7 +519,7 @@ ApplicationWindow {
             RowLayout {
                 visible: (backend.playlists || []).length === 0
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     size: 36
                     bodyColor: colors.accent
                     eyeColor: colors.bg

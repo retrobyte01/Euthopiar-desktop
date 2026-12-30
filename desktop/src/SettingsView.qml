@@ -52,7 +52,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 14
-                        ClaudeMascot {
+                        HearthMascot {
                             size: 40
                             bodyColor: colors.accent || "#D97757"
                             eyeColor: colors.bg || "#191918"
@@ -558,7 +558,7 @@ Item {
                             color: colors.textMuted || "#867F74"
                         }
                     }
-                    ClaudeMascot {
+                    HearthMascot {
                         size: 38
                         bodyColor: colors.accent || "#D97757"
                         eyeColor: colors.bg || "#191918"

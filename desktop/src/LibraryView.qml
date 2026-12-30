@@ -147,7 +147,7 @@ Item {
                     anchors.centerIn: parent
                     visible: root.savedItems.length === 0
                     spacing: 12
-                    ClaudeMascot {
+                    HearthMascot {
                         Layout.alignment: Qt.AlignHCenter
                         size: 64
                         bodyColor: colors.accent || "#D97757"
@@ -208,7 +208,7 @@ Item {
                 anchors.centerIn: parent
                 visible: (backend.historyItems || []).length === 0
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 64
                     bodyColor: colors.accent || "#D97757"
@@ -249,7 +249,7 @@ Item {
                         Rectangle {
                             width: 42; height: 58; radius: 6; clip: true
                             color: root.colors.surfaceHigh || "#34312D"
-                            ClaudeMascot {
+                            HearthMascot {
                                 anchors.centerIn: parent
                                 visible: histPoster.status !== Image.Ready
                                 size: 22
@@ -372,7 +372,7 @@ Item {
                     anchors.centerIn: parent
                     visible: (backend.playlists || []).length === 0
                     spacing: 12
-                    ClaudeMascot {
+                    HearthMascot {
                         Layout.alignment: Qt.AlignHCenter
                         size: 64
                         bodyColor: colors.accent || "#D97757"

@@ -146,7 +146,7 @@ Popup {
                 anchors.centerIn: parent
                 visible: backend.streamsResolving && root.filteredStreams.length === 0
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 58
                     bodyColor: colors.accent || "#D97757"
@@ -165,7 +165,7 @@ Popup {
                 anchors.centerIn: parent
                 visible: !backend.streamsResolving && root.filteredStreams.length === 0
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 58
                     bodyColor: colors.accent || "#D97757"

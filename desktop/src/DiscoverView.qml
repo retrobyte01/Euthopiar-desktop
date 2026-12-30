@@ -191,7 +191,7 @@ Item {
                 anchors.centerIn: parent
                 visible: backend.discoverLoading
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 62
                     bodyColor: colors.accent || "#D97757"
@@ -209,7 +209,7 @@ Item {
                 anchors.centerIn: parent
                 visible: !backend.discoverLoading && (backend.discoverResults || []).length === 0
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 62
                     bodyColor: colors.accent || "#D97757"

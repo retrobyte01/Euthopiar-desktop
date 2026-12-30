@@ -107,7 +107,7 @@ Item {
                     anchors.centerIn: parent
                     visible: root.heroItem === null
                     spacing: 14
-                    ClaudeMascot {
+                    HearthMascot {
                         Layout.alignment: Qt.AlignHCenter
                         size: 72
                         bodyColor: colors.accent || "#D97757"
@@ -394,7 +394,7 @@ Item {
                 RowLayout {
                     visible: backend.catalogLoading
                     spacing: 8
-                    ClaudeMascot {
+                    HearthMascot {
                         size: 20
                         bodyColor: colors.accent || "#D97757"
                         eyeColor: colors.bg || "#191918"
@@ -561,7 +561,7 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 12
                 spacing: 10
-                ClaudeMascot {
+                HearthMascot {
                     size: 28
                     bodyColor: colors.accent || "#D97757"
                     eyeColor: colors.bg || "#191918"

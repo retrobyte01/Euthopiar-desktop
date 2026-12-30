@@ -75,7 +75,7 @@ Item {
             ColumnLayout {
                 anchors.centerIn: parent
                 spacing: 8
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 36
                     bodyColor: colors.accent || "#D97757"

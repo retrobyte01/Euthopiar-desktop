@@ -183,7 +183,7 @@ Item {
 
             RowLayout {
                 spacing: 8
-                ClaudeMascot {
+                HearthMascot {
                     size: 20
                     bodyColor: colors.accent || "#D97757"
                     eyeColor: colors.bg || "#191918"
@@ -240,7 +240,7 @@ Item {
                             radius: 6
                             color: root.colors.surfaceLow || "#22211F"
                             clip: true
-                            ClaudeMascot {
+                            HearthMascot {
                                 anchors.centerIn: parent
                                 visible: trPoster.status !== Image.Ready
                                 size: 22
@@ -308,7 +308,7 @@ Item {
                 anchors.centerIn: parent
                 visible: backend.searchLoading
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 62
                     bodyColor: colors.accent || "#D97757"
@@ -327,7 +327,7 @@ Item {
                 anchors.centerIn: parent
                 visible: !backend.searchLoading && (backend.searchResults || []).length === 0
                 spacing: 12
-                ClaudeMascot {
+                HearthMascot {
                     Layout.alignment: Qt.AlignHCenter
                     size: 62
                     bodyColor: colors.accent || "#D97757"
