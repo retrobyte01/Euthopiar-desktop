@@ -18,7 +18,21 @@
 </p>
 
 <p align="center">
-  <img src="desktop/share/screenshot-home.jpg" alt="Euthopiar Desktop home screen" width="900" />
+  <img src="desktop/share/screenshots/home.jpg" alt="Euthopiar Desktop home screen" width="900" />
+</p>
+
+## Screenshots
+
+| Top 10 & Trending | Search |
+| :---: | :---: |
+| ![Top 10 and Trending](desktop/share/screenshots/top10.jpg) | ![Search](desktop/share/screenshots/search.jpg) |
+
+| Discover | Library |
+| :---: | :---: |
+| ![Discover](desktop/share/screenshots/discover.jpg) | ![Library](desktop/share/screenshots/library.jpg) |
+
+<p align="center">
+  <img src="desktop/share/screenshots/settings.jpg" alt="Euthopiar Desktop Settings" width="900" />
 </p>
 
 ---
